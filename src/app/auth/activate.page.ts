@@ -88,21 +88,32 @@ export class ActivatePage implements OnInit {
     const { email, password } = this.form.getRawValue();
     try {
       await this.auth.activate(email, password);
-      try {
-        const res = await this.auth.login(email, password);
-        if (res.kind === 'ok') {
-          await this.profile.load(true);
-          await this.router.navigateByUrl('/inicio');
-          return;
-        }
-      } catch {
-        /* si el ingreso automático falla, se ingresa a mano */
-      }
-      await this.router.navigate(['/ingresar'], { state: { correo: email, aviso: 'activada' } });
     } catch (err) {
       this.error.set(err instanceof AuthError ? err.message : 'No se pudo activar Magenta.');
-    } finally {
       this.busy.set(false);
+      return;
+    }
+
+    // Magenta ya quedó activa: lo que falle de aquí en adelante no es la activación.
+    let target = '/ingresar';
+    try {
+      const res = await this.auth.login(email, password);
+      if (res.kind === 'ok') {
+        await this.profile.load(true);
+        target = '/inicio';
+      }
+    } catch {
+      /* si el ingreso automático falla, se ingresa a mano */
+    }
+    try {
+      const ok =
+        target === '/inicio'
+          ? await this.router.navigateByUrl('/inicio')
+          : await this.router.navigate(['/ingresar'], { state: { correo: email, aviso: 'activada' } });
+      if (!ok) location.assign(target);
+    } catch {
+      // Versión vieja de la app tras un despliegue (ver core/stale-build.ts): se recarga en el destino.
+      location.assign(target);
     }
   }
 }
