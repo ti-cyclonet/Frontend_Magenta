@@ -1,0 +1,181 @@
+/** Formas que devuelve el backend de Magenta (Backend_Magenta, Prisma). */
+
+export type WorkOrderStatus = 'SCHEDULED' | 'IN_PROGRESS' | 'ON_HOLD' | 'COMPLETED' | 'CANCELLED';
+export type WorkOrderKind = 'CORRECTIVE' | 'PREVENTIVE' | 'INSTALLATION' | 'INSPECTION';
+export type WorkOrderSource = 'DIRECT' | 'SHOTRA';
+export type EquipmentStatus = 'OPERATIVE' | 'NEEDS_ATTENTION' | 'OUT_OF_SERVICE' | 'RETIRED';
+export type CostKind = 'LABOR' | 'PARTS' | 'TRANSPORT' | 'OTHER';
+export type ChargeStatus = 'ACCRUED' | 'INVOICED' | 'PAID' | 'WAIVED';
+
+export interface Technician {
+  id: string;
+  authorizaUserId: string;
+  accountNumber: number;
+  email: string;
+  displayName: string;
+  phone: string | null;
+  city: string | null;
+  shotraLinked: boolean;
+}
+
+export interface Client {
+  id: string;
+  name: string;
+  documentId: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  city: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  notes: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+  _count?: { equipment: number; workOrders: number };
+}
+
+export interface ClientDetail extends Client {
+  equipment: (Equipment & { type: EquipmentType })[];
+  workOrders: WorkOrder[];
+}
+
+export interface FieldDef {
+  key: string;
+  label: string;
+  type: 'text' | 'number' | 'select' | 'date';
+  options?: string[];
+  unit?: string;
+}
+
+export interface ChecklistItemDef {
+  key: string;
+  label: string;
+  type: 'check' | 'number' | 'text' | 'photo';
+  required?: boolean;
+  unit?: string;
+}
+
+export interface EquipmentType {
+  id: string;
+  technicianId: string | null;
+  key: string;
+  name: string;
+  icon: string | null;
+  fields: FieldDef[];
+  checklist: ChecklistItemDef[];
+}
+
+export interface Equipment {
+  id: string;
+  clientId: string;
+  typeId: string;
+  name: string;
+  brand: string | null;
+  model: string | null;
+  serial: string | null;
+  location: string | null;
+  attributes: Record<string, unknown>;
+  installedAt: string | null;
+  lastMaintenanceAt: string | null;
+  nextMaintenanceAt: string | null;
+  status: EquipmentStatus;
+  archivedAt: string | null;
+  client?: { id: string; name: string };
+  type?: { id: string; name: string; icon: string | null };
+}
+
+export interface EquipmentDetail extends Equipment {
+  client: Client;
+  type: EquipmentType;
+  workOrders: Pick<
+    WorkOrder,
+    'id' | 'code' | 'kind' | 'status' | 'title' | 'findings' | 'scheduledAt' | 'completedAt' | 'chargedAmount'
+  >[];
+}
+
+export interface WorkOrderCost {
+  id: string;
+  kind: CostKind;
+  description: string;
+  quantity: number;
+  unitCost: number;
+  total: number;
+}
+
+export interface CommissionCharge {
+  id: string;
+  grossAmount: number;
+  ratePercent: number;
+  commissionAmount: number;
+  periodKey: string;
+  status: ChargeStatus;
+}
+
+export interface WorkOrder {
+  id: string;
+  code: string;
+  clientId: string;
+  equipmentId: string | null;
+  kind: WorkOrderKind;
+  source: WorkOrderSource;
+  shotraContractCode: string | null;
+  title: string;
+  description: string | null;
+  scheduledAt: string | null;
+  durationMinutes: number | null;
+  address: string | null;
+  status: WorkOrderStatus;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  checklist: Record<string, unknown>;
+  findings: string | null;
+  recommendations: string | null;
+  signedByName: string | null;
+  chargedAmount: number | null;
+  currency: string;
+  createdAt: string;
+  client?: { id: string; name: string; phone: string | null };
+  equipment?: { id: string; name: string } | null;
+}
+
+export interface WorkOrderDetail extends WorkOrder {
+  client: Client;
+  equipment: (Equipment & { type: EquipmentType }) | null;
+  costs: WorkOrderCost[];
+  commissionCharge: CommissionCharge | null;
+  totals: { revenue: number; costs: number; commission: number; profit: number };
+}
+
+export interface MonthSummary {
+  period: string;
+  completedCount: number;
+  openCount: number;
+  revenue: number;
+  costs: number;
+  commission: number;
+  profit: number;
+}
+
+export interface Statement {
+  currentPeriod: string;
+  nextCutoff: string;
+  billingThreshold: number;
+  accruedTotal: number;
+  invoicedTotal: number;
+  paidTotal: number;
+  charges: {
+    id: string;
+    workOrderCode: string;
+    workOrderTitle: string;
+    source: WorkOrderSource;
+    grossAmount: number;
+    ratePercent: number;
+    commissionAmount: number;
+    periodKey: string;
+    status: ChargeStatus;
+    invoicedAt: string | null;
+    paidAt: string | null;
+  }[];
+}

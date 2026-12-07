@@ -1,0 +1,114 @@
+<div class="mg-page">
+  <div class="mg-page-head">
+    <a class="mg-back" [routerLink]="id ? ['/equipos', id] : '/equipos'" aria-label="Volver"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+    <h1>{{ id ? 'Editar equipo' : 'Nuevo equipo' }}</h1>
+  </div>
+
+  @if (loading()) {
+    <mg-loading />
+  } @else {
+    <form class="mg-form" (ngSubmit)="save()" novalidate>
+      @if (id) {
+        <p class="mg-muted">Cliente: <strong>{{ clientName() }}</strong></p>
+      } @else {
+        <div class="mg-field">
+          <label for="client">Cliente</label>
+          @if (clients().length) {
+            <select id="client" name="client" class="mg-select" [(ngModel)]="clientId">
+              <option value="" disabled>Elija un cliente</option>
+              @for (c of clients(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+            </select>
+          } @else {
+            <p class="mg-muted mg-small">Primero registre un cliente.</p>
+          }
+          <a class="mg-small" routerLink="/clientes/nuevo" [queryParams]="{ volver: '/equipos/nuevo' }">
+            <i class="bi bi-plus" aria-hidden="true"></i>Agregar un cliente nuevo</a>
+        </div>
+      }
+
+      <div class="mg-field">
+        <span class="mg-label" id="type-label">Tipo de equipo</span>
+        <div class="mg-seg" role="group" aria-labelledby="type-label">
+          @for (t of types(); track t.id) {
+            <button type="button" [attr.aria-pressed]="typeId() === t.id" (click)="selectType(t.id)">
+              <i class="bi {{ t.icon | bi }}" aria-hidden="true"></i> {{ t.name }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="mg-field">
+        <label for="name">Nombre del equipo</label>
+        <input id="name" name="name" class="mg-input" maxlength="120" [(ngModel)]="name" placeholder="Ej.: Aire de la sala principal" />
+      </div>
+      <div class="mg-row">
+        <div class="mg-field">
+          <label for="brand">Marca</label>
+          <input id="brand" name="brand" class="mg-input" maxlength="80" [(ngModel)]="brand" />
+        </div>
+        <div class="mg-field">
+          <label for="model">Modelo</label>
+          <input id="model" name="model" class="mg-input" maxlength="80" [(ngModel)]="model" />
+        </div>
+      </div>
+      <div class="mg-row">
+        <div class="mg-field">
+          <label for="serial">Serial <span class="mg-muted">(opcional)</span></label>
+          <input id="serial" name="serial" class="mg-input" maxlength="80" [(ngModel)]="serial" autocapitalize="characters" />
+        </div>
+        <div class="mg-field">
+          <label for="location">Ubicación <span class="mg-muted">(opcional)</span></label>
+          <input id="location" name="location" class="mg-input" maxlength="160" [(ngModel)]="location" placeholder="Ej.: Segundo piso, oficina 204" />
+        </div>
+      </div>
+
+      @for (f of fields(); track f.key) {
+        <div class="mg-field">
+          <label [for]="'attr-' + f.key">{{ f.label }}@if (f.unit) { ({{ f.unit }}) }</label>
+          @switch (f.type) {
+            @case ('select') {
+              <select class="mg-select" [id]="'attr-' + f.key" [name]="'attr-' + f.key" [(ngModel)]="attributes[f.key]">
+                <option [ngValue]="undefined">Sin definir</option>
+                @for (o of f.options ?? []; track o) { <option [ngValue]="o">{{ o }}</option> }
+              </select>
+            }
+            @case ('number') {
+              <input class="mg-input" type="number" inputmode="decimal" step="any" [id]="'attr-' + f.key" [name]="'attr-' + f.key" [(ngModel)]="attributes[f.key]" />
+            }
+            @case ('date') {
+              <input class="mg-input" type="date" [id]="'attr-' + f.key" [name]="'attr-' + f.key" [(ngModel)]="attributes[f.key]" />
+            }
+            @default {
+              <input class="mg-input" maxlength="200" [id]="'attr-' + f.key" [name]="'attr-' + f.key" [(ngModel)]="attributes[f.key]" />
+            }
+          }
+        </div>
+      }
+
+      <div class="mg-row">
+        <div class="mg-field">
+          <label for="installed">Fecha de instalación <span class="mg-muted">(opcional)</span></label>
+          <input id="installed" name="installed" class="mg-input" type="date" [(ngModel)]="installedAt" />
+        </div>
+        <div class="mg-field">
+          <label for="next">Próximo mantenimiento <span class="mg-muted">(opcional)</span></label>
+          <input id="next" name="next" class="mg-input" type="date" [(ngModel)]="nextMaintenanceAt" />
+        </div>
+      </div>
+
+      <div class="mg-field">
+        <span class="mg-label" id="status-label">Estado</span>
+        <div class="mg-seg" role="group" aria-labelledby="status-label">
+          @for (s of statuses; track s[0]) {
+            <button type="button" [attr.aria-pressed]="status === s[0]" (click)="status = s[0]">
+              <i class="bi {{ s[1].icon }}" aria-hidden="true"></i> {{ s[1].label }}</button>
+          }
+        </div>
+      </div>
+
+      <mg-error [message]="error()" />
+      <button class="mg-btn mg-btn-block" type="submit" [disabled]="busy()">
+        {{ busy() ? 'Guardando…' : id ? 'Guardar cambios' : 'Guardar equipo' }}
+      </button>
+    </form>
+  }
+</div>

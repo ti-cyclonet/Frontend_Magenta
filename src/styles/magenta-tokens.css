@@ -1,0 +1,60 @@
+/*
+ * Magenta: tokens de marca.
+ * Fuente de verdad: docs/marca/MAGENTA_MARCA.md (sección 4 color, sección 5 tipografía).
+ * Si cambia un valor aquí, cámbielo también en ese documento.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&display=swap');
+
+:root {
+  /* Color de marca */
+  --mg-azul: #2E90DB;          /* logo, ícono, acentos (sin texto blanco encima) */
+  --mg-azul-ui: #1D74AE;       /* botones y enlaces con texto blanco (5.05:1) */
+  --mg-tinta: #1B1B1F;
+  --mg-oliva: #9A9A00;         /* solo decorativo (3.0:1 sobre blanco) */
+  --mg-oliva-texto: #6B6B00;   /* texto oliva (5.63:1) */
+  --mg-gris: #5B5B66;
+  --mg-borde: #E6E6EA;
+  --mg-fondo: #FFFFFF;
+  --mg-fondo-suave: #F4F3F6;
+  --mg-amarillo: #E3E63F;
+
+  /* Tipografía */
+  --mg-font-marca: 'Fredoka', 'Nunito Sans', sans-serif;  /* marca y títulos */
+  --mg-font-ui: 'Nunito Sans', system-ui, sans-serif;     /* cuerpo, tablas, formularios */
+
+  /*
+   * De la app (no son de la marca; propuestos al construir el frontend v1):
+   * texto sobre --mg-azul-ui y estados. Todos ≥ 4.5:1 con su fondo. El color
+   * nunca va solo: cada estado lleva además ícono y texto.
+   */
+  --mg-sobre-azul-ui: #FFFFFF;
+  --mg-ok: #1E7B45;            /* 5.4:1 sobre blanco */
+  --mg-alerta: #8A5A00;        /* 5.6:1 */
+  --mg-error: #B42318;         /* 6.5:1 */
+  --mg-ok-suave: #E7F4EC;
+  --mg-alerta-suave: #FBF1DC;
+  --mg-error-suave: #FBE9E7;
+  --mg-azul-suave: #E5F1FA;
+}
+
+[data-theme="dark"] {
+  --mg-fondo: #17151C;
+  --mg-azul: #5CC0F2;
+  --mg-azul-ui: #5CC0F2;       /* en oscuro va con texto #17151C (8.86:1) */
+  --mg-oliva: #D8DC3A;
+  --mg-tinta: #FFFFFF;
+  --mg-gris: #B9B6C2;
+
+  /* De la app (propuestos): superficies y estados en oscuro */
+  --mg-oliva-texto: #D8DC3A;
+  --mg-fondo-suave: #221F29;
+  --mg-borde: #38343F;
+  --mg-sobre-azul-ui: #17151C;
+  --mg-ok: #6FD49A;
+  --mg-alerta: #F2C063;
+  --mg-error: #FF9C90;
+  --mg-ok-suave: #1C3326;
+  --mg-alerta-suave: #362B14;
+  --mg-error-suave: #3A1F1C;
+  --mg-azul-suave: #17303F;
+}

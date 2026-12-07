@@ -1,0 +1,177 @@
+<div class="mg-page">
+  <div class="mg-page-head">
+    <a class="mg-back" routerLink="/ordenes" aria-label="Volver a las órdenes"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+    <h1>{{ wo()?.code ?? 'Orden' }}</h1>
+    @if (isOpen()) {
+      <a class="mg-icon-btn" [routerLink]="['/ordenes', id, 'editar']" aria-label="Editar la orden"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+    }
+  </div>
+
+  <mg-error [message]="error()" />
+
+  @if (wo(); as wo) {
+    <div class="mg-card">
+      <div class="mg-actions" style="margin-top:0;margin-bottom:.5rem">
+        <mg-badge [tone]="status[wo.status]" />
+        @if (wo.source === 'SHOTRA') {
+          <span class="mg-badge mg-badge-azul"><i class="bi bi-link-45deg" aria-hidden="true"></i>Shotra {{ wo.shotraContractCode }}</span>
+        }
+      </div>
+      <h2>{{ wo.title }}</h2>
+      <p class="mg-muted">{{ kind[wo.kind] }}</p>
+      @if (wo.description) { <p style="white-space:pre-line">{{ wo.description }}</p> }
+      <dl class="mg-dl">
+        @if (wo.scheduledAt) { <dt>Programada</dt><dd>{{ wo.scheduledAt | fecha: 'completa' }}@if (wo.durationMinutes) { · {{ wo.durationMinutes }} min }</dd> }
+        @if (wo.startedAt) { <dt>Iniciada</dt><dd>{{ wo.startedAt | fecha: 'completa' }}</dd> }
+        @if (wo.completedAt) { <dt>Terminada</dt><dd>{{ wo.completedAt | fecha: 'completa' }}</dd> }
+        @if (wo.cancelledAt) { <dt>Cancelada</dt><dd>{{ wo.cancelledAt | fecha: 'completa' }}</dd> }
+        @if (wo.cancelReason) { <dt>Motivo</dt><dd>{{ wo.cancelReason }}</dd> }
+      </dl>
+
+      @if (isOpen()) {
+        <div class="mg-actions">
+          @if (wo.status === 'SCHEDULED') {
+            <button type="button" class="mg-btn mg-btn-sec" [disabled]="busy()" (click)="setStatus('IN_PROGRESS')">
+              <i class="bi bi-play-fill" aria-hidden="true"></i>Iniciar</button>
+          }
+          @if (wo.status === 'IN_PROGRESS') {
+            <button type="button" class="mg-btn mg-btn-sec" [disabled]="busy()" (click)="setStatus('ON_HOLD')">
+              <i class="bi bi-pause-fill" aria-hidden="true"></i>Pausar</button>
+          }
+          @if (wo.status === 'ON_HOLD') {
+            <button type="button" class="mg-btn mg-btn-sec" [disabled]="busy()" (click)="setStatus('IN_PROGRESS')">
+              <i class="bi bi-play-fill" aria-hidden="true"></i>Reanudar</button>
+          }
+          <a class="mg-btn" [routerLink]="['/ordenes', id, 'terminar']"><i class="bi bi-check-lg" aria-hidden="true"></i>Terminar</a>
+        </div>
+        <button type="button" class="mg-btn mg-btn-ghost mg-btn-block" [disabled]="busy()" (click)="openCancel()">Cancelar la orden</button>
+      }
+    </div>
+
+    <div class="mg-section"><h2>Cliente</h2></div>
+    <div class="mg-card">
+      <a [routerLink]="['/clientes', wo.client.id]" class="mg-item-title">{{ wo.client.name }}</a>
+      @if (wo.address) { <p class="mg-muted" style="margin:.25rem 0 0">{{ wo.address }}</p> }
+      <div class="mg-actions">
+        @if (wo.client.phone) {
+          <a class="mg-btn mg-btn-sec mg-btn-sm" [href]="'tel:' + wo.client.phone"><i class="bi bi-telephone" aria-hidden="true"></i>Llamar</a>
+        }
+        @if (whatsapp(); as wa) {
+          <a class="mg-btn mg-btn-sec mg-btn-sm" [href]="wa" target="_blank" rel="noopener"><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp</a>
+        }
+        @if (mapsUrl(); as m) {
+          <a class="mg-btn mg-btn-sec mg-btn-sm" [href]="m" target="_blank" rel="noopener"><i class="bi bi-geo-alt" aria-hidden="true"></i>Cómo llegar</a>
+        }
+      </div>
+    </div>
+
+    @if (wo.equipment; as eq) {
+      <div class="mg-section"><h2>Equipo</h2></div>
+      <a class="mg-item" [routerLink]="['/equipos', eq.id]">
+        <span class="mg-item-icon"><i class="bi {{ eq.type.icon | bi }}" aria-hidden="true"></i></span>
+        <span class="mg-item-body">
+          <span class="mg-item-title">{{ eq.name }}</span>
+          <span class="mg-item-sub">{{ eq.type.name }}@if (eq.brand) { · {{ eq.brand }} } @if (eq.model) { {{ eq.model }} }</span>
+        </span>
+        <mg-badge [tone]="equipmentStatus[eq.status]" />
+      </a>
+    }
+
+    @if (wo.status === 'COMPLETED') {
+      <div class="mg-section"><h2>Informe del trabajo</h2></div>
+      <div class="mg-card">
+        @if (checklist().length) {
+          <dl class="mg-dl" style="margin-bottom:.75rem">
+            @for (c of checklist(); track c.label) { <dt>{{ c.label }}</dt><dd>{{ checkValue(c.value, c.type, c.unit) }}</dd> }
+          </dl>
+        }
+        @if (wo.findings) { <h3>Lo que se encontró y se hizo</h3><p style="white-space:pre-line">{{ wo.findings }}</p> }
+        @if (wo.recommendations) { <h3>Recomendaciones</h3><p style="white-space:pre-line">{{ wo.recommendations }}</p> }
+        @if (wo.signedByName) { <p class="mg-muted">Recibió: {{ wo.signedByName }}</p> }
+        @if (!checklist().length && !wo.findings && !wo.recommendations) { <p class="mg-muted">Sin observaciones.</p> }
+      </div>
+    }
+
+    @if (wo.status !== 'CANCELLED') {
+      <div class="mg-section">
+        <h2>Costos</h2>
+        @if (!addingCost()) {
+          <button type="button" class="mg-btn mg-btn-ghost mg-btn-sm" (click)="addingCost.set(true)"><i class="bi bi-plus-lg" aria-hidden="true"></i>Agregar</button>
+        }
+      </div>
+
+      @if (addingCost()) {
+        <form class="mg-card mg-form" [formGroup]="costForm" (ngSubmit)="addCost()" novalidate>
+          <div class="mg-seg" role="group" aria-label="Tipo de costo">
+            @for (k of costKinds; track k[0]) {
+              <button type="button" [attr.aria-pressed]="costForm.value.kind === k[0]" (click)="costForm.patchValue({ kind: k[0] })">
+                <i class="bi {{ k[1].icon }}" aria-hidden="true"></i> {{ k[1].label }}</button>
+            }
+          </div>
+          <div class="mg-field">
+            <label for="cost-desc">Descripción</label>
+            <input id="cost-desc" class="mg-input" formControlName="description" maxlength="200" placeholder="Ej.: Capacitor 35 µF" />
+          </div>
+          <div class="mg-row">
+            <div class="mg-field">
+              <label for="cost-qty">Cantidad</label>
+              <input id="cost-qty" class="mg-input" type="number" inputmode="decimal" min="0" step="any" formControlName="quantity" />
+            </div>
+            <div class="mg-field">
+              <label for="cost-unit">Valor unitario (COP)</label>
+              <input id="cost-unit" class="mg-input" type="number" inputmode="numeric" min="0" step="1" formControlName="unitCost" />
+            </div>
+          </div>
+          <mg-error [message]="costError()" />
+          <div class="mg-actions" style="margin-top:0">
+            <button type="button" class="mg-btn mg-btn-ghost" (click)="addingCost.set(false); costError.set(null)">Cancelar</button>
+            <button type="submit" class="mg-btn" [disabled]="busy()">Guardar costo</button>
+          </div>
+        </form>
+      }
+
+      @if (wo.costs.length) {
+        <ul class="mg-list">
+          @for (c of wo.costs; track c.id) {
+            <li class="mg-item">
+              <span class="mg-item-icon"><i class="bi {{ costKind[c.kind].icon }}" aria-hidden="true"></i></span>
+              <span class="mg-item-body">
+                <span class="mg-item-title">{{ c.description }}</span>
+                <span class="mg-item-sub">{{ costKind[c.kind].label }} · {{ c.quantity }} × {{ c.unitCost | cop }}</span>
+              </span>
+              <span class="mg-num"><strong>{{ c.total | cop }}</strong></span>
+              <button type="button" class="mg-icon-btn" [attr.aria-label]="'Quitar ' + c.description" [disabled]="busy()" (click)="removeCost(c.id)">
+                <i class="bi bi-trash" aria-hidden="true"></i></button>
+            </li>
+          }
+        </ul>
+      } @else if (!addingCost()) {
+        <p class="mg-muted mg-small">Registre repuestos, desplazamientos y otros gastos para conocer la utilidad del trabajo.</p>
+      }
+
+      <div class="mg-card">
+        <div class="mg-total-row"><span>Cobrado al cliente</span><span>{{ wo.chargedAmount | cop }}</span></div>
+        <div class="mg-total-row"><span>Costos</span><span>− {{ wo.totals.costs | cop }}</span></div>
+        <div class="mg-total-row"><span>Comisión de Magenta</span><span>− {{ wo.totals.commission | cop }}</span></div>
+        <div class="mg-total-row is-main"><span>Utilidad</span><span>{{ wo.totals.profit | cop }}</span></div>
+        @if (isOpen()) { <p class="mg-small mg-muted" style="margin:.5rem 0 0">El valor cobrado y la comisión se registran al terminar la orden.</p> }
+      </div>
+    }
+  } @else if (loading()) {
+    <mg-loading />
+  }
+</div>
+
+<dialog #cancelDialog class="mg-dialog" aria-labelledby="cancel-title">
+  <h2 id="cancel-title">¿Desea cancelar la orden?</h2>
+  <p class="mg-muted">Una orden cancelada no se puede volver a abrir.</p>
+  <div class="mg-field">
+    <label for="cancel-reason">Motivo</label>
+    <textarea id="cancel-reason" class="mg-textarea" maxlength="500" [value]="cancelReason()"
+              (input)="cancelReason.set($any($event.target).value)" placeholder="Ej.: El cliente ya no necesita el servicio"></textarea>
+  </div>
+  <div class="mg-actions">
+    <button type="button" class="mg-btn mg-btn-sec" (click)="cancelDialog.close()">No, volver</button>
+    <button type="button" class="mg-btn mg-btn-danger" [disabled]="cancelReason().trim().length < 3" (click)="confirmCancel()">Sí, cancelar</button>
+  </div>
+</dialog>

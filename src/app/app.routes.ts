@@ -1,44 +1,59 @@
 import { Routes } from '@angular/router';
-import { ROOT_CONFIGURATION, ROOT_HOME, ROOT_LOGIN, ROOT_REGISTER, ROOT_REQUIRES, ROOT_USUERS } from './config/config';
+import { authGuard, guestGuard } from './core/guards';
 
+/** Rutas en español: el técnico las ve en la barra de direcciones. */
 export const routes: Routes = [
-    {
-        path: ROOT_LOGIN,
-        loadComponent: () => import('./shared/components/login/login.component').then(m => m.LoginComponent)
-    },
-    {
-        path: ROOT_REGISTER,
-        loadComponent: () => import('./shared/components/register/register.component').then(m => m.RegisterComponent)
-    },
-    {
-        path: '',
-        loadComponent: () => import('./shared/components/layout/layout.component'),
-        children: [            
-            {
-                path: ROOT_HOME,
-                loadComponent: () => import('./feature/home/home.component').then(m => m.HomeComponent)
-            },
-            {
-                path: ROOT_USUERS,
-                loadComponent: () => import('./feature/users/users.component').then(m => m.UsersComponent)
-            },
-            {
-                path: ROOT_REQUIRES,
-                loadComponent: () => import('./feature/requests/requests.component').then(m => m.RequestsComponent)
-            },
-            {
-                path: ROOT_CONFIGURATION,
-                loadComponent: () => import('./feature/setup/setup.component').then(m => m.SetupComponent)
-            },
-            {
-                path: '',
-                redirectTo: 'home',
-                pathMatch: 'full'
-            }
-        ]
-    },    
-    {
-        path: '**',
-        redirectTo: 'login'
-    }
+  {
+    path: 'ingresar',
+    canActivate: [guestGuard],
+    title: 'Ingresar · Magenta',
+    loadComponent: () => import('./auth/login.page').then((m) => m.LoginPage),
+  },
+  // Enlace del correo de verificación de Authoriza (MAGENTA_LOGIN_URL).
+  { path: 'login', redirectTo: 'ingresar' },
+  {
+    path: 'registro',
+    canActivate: [guestGuard],
+    title: 'Crear cuenta · Magenta',
+    loadComponent: () => import('./auth/register.page').then((m) => m.RegisterPage),
+  },
+  {
+    path: 'activar',
+    canActivate: [guestGuard],
+    title: 'Activar Magenta · Magenta',
+    loadComponent: () => import('./auth/activate.page').then((m) => m.ActivatePage),
+  },
+  {
+    path: 'legal/:doc',
+    loadComponent: () => import('./auth/legal.page').then((m) => m.LegalPage),
+  },
+  {
+    path: '',
+    canActivate: [authGuard],
+    loadComponent: () => import('./shell/shell.component').then((m) => m.ShellComponent),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'inicio' },
+      { path: 'inicio', title: 'Inicio · Magenta', loadComponent: () => import('./pages/home.page').then((m) => m.HomePage) },
+
+      { path: 'ordenes', title: 'Órdenes · Magenta', loadComponent: () => import('./pages/work-orders/list.page').then((m) => m.WorkOrdersPage) },
+      { path: 'ordenes/nueva', title: 'Nueva orden · Magenta', loadComponent: () => import('./pages/work-orders/form.page').then((m) => m.WorkOrderFormPage) },
+      { path: 'ordenes/:id', title: 'Orden · Magenta', loadComponent: () => import('./pages/work-orders/detail.page').then((m) => m.WorkOrderDetailPage) },
+      { path: 'ordenes/:id/editar', title: 'Editar orden · Magenta', loadComponent: () => import('./pages/work-orders/form.page').then((m) => m.WorkOrderFormPage) },
+      { path: 'ordenes/:id/terminar', title: 'Terminar orden · Magenta', loadComponent: () => import('./pages/work-orders/complete.page').then((m) => m.CompleteWorkOrderPage) },
+
+      { path: 'clientes', title: 'Clientes · Magenta', loadComponent: () => import('./pages/clients/list.page').then((m) => m.ClientsPage) },
+      { path: 'clientes/nuevo', title: 'Nuevo cliente · Magenta', loadComponent: () => import('./pages/clients/form.page').then((m) => m.ClientFormPage) },
+      { path: 'clientes/:id', title: 'Cliente · Magenta', loadComponent: () => import('./pages/clients/detail.page').then((m) => m.ClientDetailPage) },
+      { path: 'clientes/:id/editar', title: 'Editar cliente · Magenta', loadComponent: () => import('./pages/clients/form.page').then((m) => m.ClientFormPage) },
+
+      { path: 'equipos', title: 'Equipos · Magenta', loadComponent: () => import('./pages/equipment/list.page').then((m) => m.EquipmentPage) },
+      { path: 'equipos/nuevo', title: 'Nuevo equipo · Magenta', loadComponent: () => import('./pages/equipment/form.page').then((m) => m.EquipmentFormPage) },
+      { path: 'equipos/:id', title: 'Equipo · Magenta', loadComponent: () => import('./pages/equipment/detail.page').then((m) => m.EquipmentDetailPage) },
+      { path: 'equipos/:id/editar', title: 'Editar equipo · Magenta', loadComponent: () => import('./pages/equipment/form.page').then((m) => m.EquipmentFormPage) },
+
+      { path: 'cuenta', title: 'Mi cuenta · Magenta', loadComponent: () => import('./pages/account/account.page').then((m) => m.AccountPage) },
+      { path: 'cuenta/comision', title: 'Estado de cuenta · Magenta', loadComponent: () => import('./pages/account/statement.page').then((m) => m.StatementPage) },
+    ],
+  },
+  { path: '**', redirectTo: 'inicio' },
 ];
