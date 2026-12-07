@@ -1,0 +1,52 @@
+:host { display: block; min-height: 100vh; }
+
+.skip { position: absolute; left: -999px; top: 0; z-index: 100; background: var(--mg-fondo); padding: .75rem; }
+.skip:focus { left: .5rem; }
+
+.top {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 64px; padding: 0 .5rem 0 .75rem;
+  background: var(--mg-fondo); border-bottom: 1px solid var(--mg-borde);
+}
+.top-brand { display: flex; align-items: center; }
+.top-user { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; text-decoration: none; }
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--mg-azul-suave); color: var(--mg-tinta);
+  font: 600 .9rem var(--mg-font-marca); border: 2px solid var(--mg-azul);
+}
+
+.nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex; justify-content: space-around;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--mg-fondo); border-top: 1px solid var(--mg-borde);
+}
+.nav a {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 64px; color: var(--mg-gris); text-decoration: none;
+  font-size: .75rem; font-weight: 700;
+}
+.nav a .bi { font-size: 1.4rem; }
+.nav a.is-active { color: var(--mg-azul-ui); }
+.nav a.is-active .bi { color: var(--mg-azul); }
+.nav-brand { display: none !important; }
+
+.main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); outline: none; }
+
+@media (min-width: 900px) {
+  .top { display: none; }
+  .nav {
+    top: 0; right: auto; width: 232px; flex-direction: column; justify-content: flex-start;
+    gap: .25rem; padding: 1.25rem .75rem; border-top: 0; border-right: 1px solid var(--mg-borde);
+  }
+  .nav-brand { display: flex !important; flex: 0 0 auto !important; min-height: 56px !important; margin-bottom: 1rem; padding-left: .5rem; align-items: flex-start !important; }
+  .nav a:not(.nav-brand) {
+    flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: .75rem;
+    min-height: 48px; padding: 0 1rem; border-radius: 12px; font-size: 1rem;
+  }
+  .nav a.is-active { background: var(--mg-azul-suave); }
+  .main { margin-left: 232px; padding-bottom: 2rem; }
+}

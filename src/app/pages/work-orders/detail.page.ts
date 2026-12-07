@@ -1,0 +1,151 @@
+import { Component, ElementRef, Input, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { ApiService } from '../../core/api.service';
+import { errorMessage } from '../../core/errors';
+import { BiPipe, CopPipe, FechaPipe, newId, whatsappLink } from '../../core/format';
+import { COST_KIND, EQUIPMENT_STATUS, WORK_ORDER_KIND, WORK_ORDER_STATUS, entries } from '../../core/labels';
+import { ChecklistItemDef, CostKind, WorkOrderDetail } from '../../core/models';
+import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
+
+@Component({
+  selector: 'mg-work-order-detail',
+  standalone: true,
+  imports: [BiPipe, RouterLink, ReactiveFormsModule, CopPipe, FechaPipe, BadgeComponent, ErrorComponent, LoadingComponent],
+  templateUrl: './detail.page.html',
+})
+export class WorkOrderDetailPage implements OnInit {
+  private api = inject(ApiService);
+  private fb = inject(FormBuilder);
+
+  @Input() id!: string;
+  @ViewChild('cancelDialog') cancelDialog?: ElementRef<HTMLDialogElement>;
+
+  readonly status = WORK_ORDER_STATUS;
+  readonly kind = WORK_ORDER_KIND;
+  readonly equipmentStatus = EQUIPMENT_STATUS;
+  readonly costKinds = entries(COST_KIND);
+  readonly costKind = COST_KIND;
+
+  readonly wo = signal<WorkOrderDetail | null>(null);
+  readonly loading = signal(true);
+  readonly busy = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly costError = signal<string | null>(null);
+  readonly addingCost = signal(false);
+  readonly cancelReason = signal('');
+
+  readonly isOpen = computed(() => {
+    const s = this.wo()?.status;
+    return s === 'SCHEDULED' || s === 'IN_PROGRESS' || s === 'ON_HOLD';
+  });
+  readonly whatsapp = computed(() => whatsappLink(this.wo()?.client.phone));
+  readonly mapsUrl = computed(() => {
+    const a = this.wo()?.address;
+    return a ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}` : null;
+  });
+  /** Respuestas del checklist del tipo de equipo, para mostrarlas al terminar. */
+  readonly checklist = computed(() => {
+    const wo = this.wo();
+    const defs: ChecklistItemDef[] = wo?.equipment?.type?.checklist ?? [];
+    return defs
+      .filter((d) => d.type !== 'photo')
+      .map((d) => ({ label: d.label, unit: d.unit, value: wo?.checklist?.[d.key], type: d.type }))
+      .filter((r) => r.value !== undefined && r.value !== null && r.value !== '');
+  });
+
+  readonly costForm = this.fb.group({
+    kind: ['PARTS' as CostKind],
+    description: ['', [Validators.required, Validators.maxLength(200)]],
+    quantity: [1 as number | null, [Validators.required, Validators.min(0.001)]],
+    unitCost: [null as number | null, [Validators.required, Validators.min(0)]],
+  });
+  private costId = newId();
+
+  ngOnInit() {
+    this.load();
+  }
+
+  load() {
+    this.api.workOrder(this.id).subscribe({
+      next: (wo) => {
+        this.wo.set(wo);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.error.set(errorMessage(err, 'No pudimos cargar la orden.'));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  async setStatus(status: 'IN_PROGRESS' | 'ON_HOLD') {
+    await this.run(() => firstValueFrom(this.api.changeStatus(this.id, status)));
+  }
+
+  openCancel() {
+    this.cancelReason.set('');
+    this.cancelDialog?.nativeElement.showModal();
+  }
+
+  async confirmCancel() {
+    const reason = this.cancelReason().trim();
+    if (reason.length < 3) return;
+    this.cancelDialog?.nativeElement.close();
+    await this.run(() => firstValueFrom(this.api.changeStatus(this.id, 'CANCELLED', reason)));
+  }
+
+  async addCost() {
+    if (this.costForm.invalid) {
+      this.costForm.markAllAsTouched();
+      this.costError.set('Escriba la descripción, la cantidad y el valor.');
+      return;
+    }
+    const v = this.costForm.getRawValue();
+    this.busy.set(true);
+    this.costError.set(null);
+    try {
+      await firstValueFrom(
+        this.api.addCost(this.id, {
+          id: this.costId,
+          kind: v.kind ?? 'OTHER',
+          description: (v.description ?? '').trim(),
+          quantity: Number(v.quantity),
+          unitCost: Number(v.unitCost),
+        }),
+      );
+      this.costId = newId();
+      this.costForm.reset({ kind: v.kind, description: '', quantity: 1, unitCost: null });
+      this.addingCost.set(false);
+      this.load();
+    } catch (err) {
+      this.costError.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async removeCost(costId: string) {
+    if (!confirm('¿Desea quitar este costo?')) return;
+    await this.run(() => firstValueFrom(this.api.removeCost(this.id, costId)));
+  }
+
+  checkValue(value: unknown, type: string, unit?: string): string {
+    if (type === 'check') return value === true ? 'Sí' : 'No';
+    return `${value}${unit ? ' ' + unit : ''}`;
+  }
+
+  private async run(action: () => Promise<unknown>) {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await action();
+      this.load();
+    } catch (err) {
+      this.error.set(errorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

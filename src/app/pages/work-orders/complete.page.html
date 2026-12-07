@@ -1,0 +1,112 @@
+<div class="mg-page">
+  <div class="mg-page-head">
+    <a class="mg-back" [routerLink]="['/ordenes', id]" aria-label="Volver a la orden"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+    <h1>Terminar orden</h1>
+  </div>
+
+  @if (wo(); as wo) {
+    @if (confirming()) {
+      <div class="mg-card">
+        <h2>¿Desea terminar la orden {{ wo.code }}?</h2>
+        <dl class="mg-dl">
+          <dt>Cliente</dt><dd>{{ wo.client.name }}</dd>
+          <dt>Cobrado</dt><dd class="mg-num"><strong>{{ chargedAmount | cop }}</strong></dd>
+          @if (wo.equipment) {
+            <dt>Equipo</dt><dd>{{ wo.equipment.name }}</dd>
+          }
+        </dl>
+        <p class="mg-small mg-muted" style="margin-top:.75rem">
+          Después de terminarla ya no podrá cambiar el valor cobrado. Magenta calcula su comisión sobre ese valor.
+        </p>
+        <mg-error [message]="error()" />
+        <div class="mg-actions">
+          <button type="button" class="mg-btn mg-btn-sec" [disabled]="busy()" (click)="confirming.set(false)">Revisar</button>
+          <button type="button" class="mg-btn" [disabled]="busy()" (click)="complete()">
+            <i class="bi bi-check-lg" aria-hidden="true"></i>{{ busy() ? 'Terminando…' : 'Sí, terminar' }}</button>
+        </div>
+      </div>
+    } @else {
+      <p class="mg-muted">{{ wo.code }} · {{ wo.title }} · {{ wo.client.name }}</p>
+
+      <form class="mg-form" (ngSubmit)="review()" novalidate>
+        @if (items().length) {
+          <div class="mg-section" style="margin-top:0"><h2>Lista de revisión</h2></div>
+          @for (item of items(); track item.key) {
+            @switch (item.type) {
+              @case ('check') {
+                <label class="mg-check" [class.is-on]="answers[item.key] === true">
+                  <input type="checkbox" [name]="'chk-' + item.key" [(ngModel)]="answers[item.key]" />
+                  <span>{{ item.label }}@if (item.required) { <span class="mg-muted"> (obligatorio)</span> }</span>
+                </label>
+              }
+              @case ('number') {
+                <div class="mg-field">
+                  <label [for]="'chk-' + item.key">{{ item.label }}@if (item.unit) { ({{ item.unit }}) }@if (item.required) { <span class="mg-muted"> · obligatorio</span> }</label>
+                  <input class="mg-input" type="number" inputmode="decimal" step="any" [id]="'chk-' + item.key" [name]="'chk-' + item.key" [(ngModel)]="answers[item.key]" />
+                </div>
+              }
+              @case ('text') {
+                <div class="mg-field">
+                  <label [for]="'chk-' + item.key">{{ item.label }}@if (item.required) { <span class="mg-muted"> · obligatorio</span> }</label>
+                  <input class="mg-input" [id]="'chk-' + item.key" [name]="'chk-' + item.key" [(ngModel)]="answers[item.key]" maxlength="500" />
+                </div>
+              }
+            }
+          }
+          @if (hasPhotoItems()) {
+            <div class="mg-alert mg-alert-info"><i class="bi bi-camera" aria-hidden="true"></i>
+              <span>Las fotos de la lista se podrán agregar en una próxima versión. Por ahora no impiden terminar.</span></div>
+          }
+        } @else if (!wo.equipment) {
+          <p class="mg-small mg-muted">Esta orden no tiene equipo: no hay lista de revisión.</p>
+        }
+
+        <div class="mg-field">
+          <label for="findings">¿Qué encontró y qué hizo?</label>
+          <textarea id="findings" name="findings" class="mg-textarea" maxlength="4000" [(ngModel)]="findings"></textarea>
+        </div>
+        <div class="mg-field">
+          <label for="recommendations">Recomendaciones para el cliente <span class="mg-muted">(opcional)</span></label>
+          <textarea id="recommendations" name="recommendations" class="mg-textarea" maxlength="4000" [(ngModel)]="recommendations"></textarea>
+        </div>
+
+        @if (wo.equipment) {
+          <div class="mg-field">
+            <span class="mg-label" id="eq-status">¿Cómo queda el equipo?</span>
+            <div class="mg-seg" role="group" aria-labelledby="eq-status">
+              @for (s of equipmentStatuses; track s[0]) {
+                <button type="button" [attr.aria-pressed]="equipmentStatus === s[0]" (click)="equipmentStatus = s[0]">
+                  <i class="bi {{ s[1].icon }}" aria-hidden="true"></i> {{ s[1].label }}</button>
+              }
+            </div>
+          </div>
+          <div class="mg-field">
+            <label for="next">Próximo mantenimiento <span class="mg-muted">(opcional)</span></label>
+            <input id="next" name="next" class="mg-input" type="date" [(ngModel)]="nextMaintenance" />
+            <span class="mg-hint">Magenta se lo recordará en el inicio cuando se acerque la fecha.</span>
+          </div>
+        }
+
+        <div class="mg-field">
+          <label for="signed">Nombre de quien recibe <span class="mg-muted">(opcional)</span></label>
+          <input id="signed" name="signed" class="mg-input" maxlength="120" autocomplete="off" [(ngModel)]="signedByName" />
+        </div>
+
+        <div class="mg-field">
+          <label for="charged">Valor cobrado al cliente (COP)</label>
+          <input id="charged" name="charged" class="mg-input mg-num" type="number" inputmode="numeric" min="0" step="1"
+                 [(ngModel)]="chargedAmount" placeholder="0" />
+          <span class="mg-hint">Si no le cobró, escriba 0. Sobre este valor se calcula la comisión de Magenta.</span>
+        </div>
+
+        <mg-error [message]="error()" />
+        <button type="submit" class="mg-btn mg-btn-block" [disabled]="busy()"><i class="bi bi-check-lg" aria-hidden="true"></i>Terminar orden</button>
+        <button type="button" class="mg-btn mg-btn-ghost mg-btn-block" [disabled]="busy()" (click)="saveProgress()">Guardar avance sin terminar</button>
+      </form>
+    }
+  } @else if (loading()) {
+    <mg-loading />
+  } @else {
+    <mg-error [message]="error()" />
+  }
+</div>

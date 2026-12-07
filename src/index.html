@@ -1,1 +1,28 @@
-<app-root ngSkipHydration></app-root>
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Magenta · Maintenance General Tasks</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Magenta: órdenes de trabajo, clientes y equipos para técnicos de mantenimiento.">
+  <meta name="theme-color" content="#2E90DB">
+  <link rel="icon" type="image/svg+xml" href="brand/icono-app.svg">
+  <link rel="apple-touch-icon" href="brand/icono-app.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <script>
+    // Tema antes de pintar: sin destello claro en modo oscuro.
+    try {
+      var t = localStorage.getItem('mg.theme');
+      if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <mg-root></mg-root>
+  <noscript>Magenta necesita JavaScript para funcionar.</noscript>
+</body>
+</html>
