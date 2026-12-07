@@ -40,10 +40,16 @@ export interface RegisterData {
   email: string;
   password: string;
   firstName: string;
+  secondName?: string;
   firstSurname: string;
+  secondSurname?: string;
   phone: string;
-  documentType?: string;
-  documentNumber?: string;
+  documentType: string;
+  documentNumber: string;
+  /** AAAA-MM-DD; Authoriza rechaza menores de 18 años. */
+  birthdate: string;
+  gender: string;
+  civilStatus: string;
 }
 
 /**

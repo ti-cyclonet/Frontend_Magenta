@@ -5,6 +5,10 @@
  */
 @import './styles/magenta-tokens.css';
 
+/* Controles nativos (calendario, selects) en el tema activo */
+:root { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; }
@@ -171,6 +175,12 @@ a.mg-item:hover { border-color: var(--mg-azul); }
   border-radius: 12px;
 }
 .mg-textarea { min-height: 96px; resize: vertical; }
+/* Autocompletado del navegador: sin el fondo claro que pone Chrome (se ve mal en modo oscuro) */
+.mg-input:-webkit-autofill, .mg-input:-webkit-autofill:hover, .mg-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--mg-tinta);
+  caret-color: var(--mg-tinta);
+  box-shadow: 0 0 0 100px var(--mg-fondo) inset;
+}
 .mg-input:focus, .mg-select:focus, .mg-textarea:focus { border-color: var(--mg-azul-ui); outline: none; }
 .mg-input.ng-invalid.ng-touched, .mg-select.ng-invalid.ng-touched { border-color: var(--mg-error); }
 .mg-error-text { color: var(--mg-error); font-size: .875rem; font-weight: 600; }
