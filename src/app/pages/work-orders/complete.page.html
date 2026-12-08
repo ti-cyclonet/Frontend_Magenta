@@ -14,6 +14,8 @@
           @if (wo.equipment) {
             <dt>Equipo</dt><dd>{{ wo.equipment.name }}</dd>
           }
+          <dt>Fotos</dt><dd>{{ evidence().length || 'Ninguna' }}</dd>
+          <dt>Recibe</dt><dd>{{ signedByName.trim() || 'Sin nombre' }}@if (signed()) { · <i class="bi bi-pen" aria-hidden="true"></i> firmado }</dd>
         </dl>
         <p class="mg-small mg-muted" style="margin-top:.75rem">
           Después de terminarla ya no podrá cambiar el valor cobrado. Magenta calcula su comisión sobre ese valor.
@@ -25,7 +27,9 @@
             <i class="bi bi-check-lg" aria-hidden="true"></i>{{ busy() ? 'Terminando…' : 'Sí, terminar' }}</button>
         </div>
       </div>
-    } @else {
+    }
+    <!-- El formulario sigue en la página mientras se confirma: así no se pierden la firma ni las fotos -->
+    <div [hidden]="confirming()">
       <p class="mg-muted">{{ wo.code }} · {{ wo.title }} · {{ wo.client.name }}</p>
 
       <form class="mg-form" (ngSubmit)="review()" novalidate>
@@ -51,15 +55,24 @@
                   <input class="mg-input" [id]="'chk-' + item.key" [name]="'chk-' + item.key" [(ngModel)]="answers[item.key]" maxlength="500" />
                 </div>
               }
+              @case ('photo') {
+                <div class="mg-photo-item">
+                  <span class="mg-label"><i class="bi bi-camera" aria-hidden="true"></i> {{ item.label }}@if (item.required) { <span class="mg-muted"> · obligatorio</span> }
+                    @if (photosOf(item.key)) { <span class="mg-badge mg-badge-ok"><i class="bi bi-check-lg" aria-hidden="true"></i>Lista</span> }</span>
+                  <mg-evidence-photos [workOrderId]="wo.id" [items]="evidence()" (itemsChange)="onPhotos($event)"
+                                      [checklistKey]="item.key" [editable]="true" />
+                </div>
+              }
             }
-          }
-          @if (hasPhotoItems()) {
-            <div class="mg-alert mg-alert-info"><i class="bi bi-camera" aria-hidden="true"></i>
-              <span>Las fotos de la lista se podrán agregar en una próxima versión. Por ahora no impiden terminar.</span></div>
           }
         } @else if (!wo.equipment) {
           <p class="mg-small mg-muted">Esta orden no tiene equipo: no hay lista de revisión.</p>
         }
+
+        <div class="mg-section"><h2>Fotos del trabajo</h2></div>
+        <p class="mg-small mg-muted" style="margin:0">Elija si la foto es de antes, durante o después. Las fotos se suben de una en una; con mala señal puede reintentar.</p>
+        <mg-evidence-photos [workOrderId]="wo.id" [items]="evidence()" (itemsChange)="onPhotos($event)"
+                            [editable]="true" defaultStage="AFTER" />
 
         <div class="mg-field">
           <label for="findings">¿Qué encontró y qué hizo?</label>
@@ -87,9 +100,14 @@
           </div>
         }
 
+        <div class="mg-section"><h2>Recibe el trabajo</h2></div>
         <div class="mg-field">
-          <label for="signed">Nombre de quien recibe <span class="mg-muted">(opcional)</span></label>
+          <label for="signed">Nombre de quien recibe <span class="mg-muted">(obligatorio si firma)</span></label>
           <input id="signed" name="signed" class="mg-input" maxlength="120" autocomplete="off" [(ngModel)]="signedByName" />
+        </div>
+        <div class="mg-field">
+          <span class="mg-label">Firma <span class="mg-muted">(opcional)</span></span>
+          <mg-signature-pad />
         </div>
 
         <div class="mg-field">
@@ -103,7 +121,7 @@
         <button type="submit" class="mg-btn mg-btn-block" [disabled]="busy()"><i class="bi bi-check-lg" aria-hidden="true"></i>Terminar orden</button>
         <button type="button" class="mg-btn mg-btn-ghost mg-btn-block" [disabled]="busy()" (click)="saveProgress()">Guardar avance sin terminar</button>
       </form>
-    }
+    </div>
   } @else if (loading()) {
     <mg-loading />
   } @else {

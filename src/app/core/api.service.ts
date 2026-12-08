@@ -4,7 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   Client, ClientDetail, CostKind, Equipment, EquipmentDetail, EquipmentStatus, EquipmentType, MonthSummary,
-  Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderKind, WorkOrderStatus,
+  EvidenceStage, Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderEvidence, WorkOrderKind,
+  WorkOrderStatus,
 } from './models';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -15,6 +16,15 @@ function params(q: Query = {}): HttpParams {
     if (v !== undefined && v !== null && v !== '') p = p.set(k, String(v));
   }
   return p;
+}
+
+export interface EvidenceInput {
+  /** UUID generado en el teléfono. */
+  id: string;
+  stage?: EvidenceStage;
+  checklistKey?: string;
+  caption?: string;
+  takenAt?: string;
 }
 
 export interface ClientInput {
@@ -154,6 +164,27 @@ export class ApiService {
   }
   removeCost(id: string, costId: string) {
     return this.http.delete<void>(`${this.base}/work-orders/${id}/costs/${costId}`);
+  }
+
+  // Evidencias y firma (multipart)
+  /** Sube una foto con el UUID del teléfono: reintentarla no la duplica. */
+  addEvidence(id: string, data: EvidenceInput, photo: Blob) {
+    const form = new FormData();
+    form.append('id', data.id);
+    if (data.stage) form.append('stage', data.stage);
+    if (data.checklistKey) form.append('checklistKey', data.checklistKey);
+    if (data.caption) form.append('caption', data.caption);
+    if (data.takenAt) form.append('takenAt', data.takenAt);
+    form.append('file', photo, `${data.id}.jpg`);
+    return this.http.post<WorkOrderEvidence>(`${this.base}/work-orders/${id}/evidence`, form);
+  }
+  removeEvidence(id: string, evidenceId: string) {
+    return this.http.delete<{ deleted: boolean }>(`${this.base}/work-orders/${id}/evidence/${evidenceId}`);
+  }
+  setSignature(id: string, png: Blob) {
+    const form = new FormData();
+    form.append('file', png, 'firma.png');
+    return this.http.put<{ signatureUrl: string }>(`${this.base}/work-orders/${id}/signature`, form);
   }
 
   // Comisión de Magenta

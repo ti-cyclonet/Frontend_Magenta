@@ -35,6 +35,9 @@
   --mg-alerta-suave: #FBF1DC;
   --mg-error-suave: #FBE9E7;
   --mg-azul-suave: #E5F1FA;
+  /* Firma del cliente: papel blanco y tinta oscura en ambos temas (así se ve en el informe) */
+  --mg-papel: #FFFFFF;
+  --mg-tinta-firma: #1B1B1F;
 }
 
 [data-theme="dark"] {

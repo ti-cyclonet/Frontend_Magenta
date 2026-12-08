@@ -10,6 +10,7 @@
 [data-theme="dark"] { color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html { -webkit-text-size-adjust: 100%; }
 
@@ -284,3 +285,50 @@ a.mg-item:hover { border-color: var(--mg-azul); }
 /* Fila de lista que es un botón */
 button.mg-item { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 button.mg-item:hover { border-color: var(--mg-azul); }
+
+/* ─── Evidencias: fotos de la orden ─────────────────────────────────────────── */
+.mg-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .5rem; margin-top: .5rem; }
+.mg-photo, .mg-photo-add {
+  position: relative; margin: 0; aspect-ratio: 1; border-radius: 12px; overflow: hidden;
+  background: var(--mg-fondo-suave); border: 2px solid var(--mg-borde);
+}
+.mg-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mg-photo > a { display: block; height: 100%; }
+.mg-photo > a:focus-visible { outline: 3px solid var(--mg-azul-ui); outline-offset: -3px; }
+.mg-photo figcaption {
+  position: absolute; left: .35rem; bottom: .35rem; padding: .1rem .45rem; border-radius: 999px;
+  font-size: .75rem; font-weight: 700; color: var(--mg-tinta); background: var(--mg-fondo);
+}
+.mg-photo-del {
+  position: absolute; top: .25rem; right: .25rem; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; border-radius: 999px; background: transparent; color: var(--mg-tinta); cursor: pointer;
+}
+.mg-photo-del i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 999px; background: var(--mg-fondo); }
+.mg-photo-over {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem;
+  padding: .4rem; text-align: center; font-size: .8rem; font-weight: 700; color: var(--mg-tinta);
+  background: color-mix(in srgb, var(--mg-fondo) 86%, transparent);
+}
+.mg-photo-over.is-error { color: var(--mg-error); }
+.mg-photo-btns { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: center; }
+.mg-photo-btns .mg-btn { min-height: 36px; padding: .25rem .55rem; font-size: .8rem; }
+.mg-photo-add {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;
+  border-style: dashed; color: var(--mg-azul-ui); font-weight: 700; font-size: .875rem; cursor: pointer;
+}
+.mg-photo-add i { font-size: 1.6rem; }
+.mg-photo-add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.mg-photo-add:focus-within { outline: 3px solid var(--mg-azul-ui); outline-offset: 2px; }
+.mg-photo-item { display: grid; gap: .25rem; }
+
+/* ─── Firma del cliente ─────────────────────────────────────────────────────── */
+.mg-sign { position: relative; height: 180px; border: 2px dashed var(--mg-borde); border-radius: 12px; background: var(--mg-papel); overflow: hidden; }
+.mg-sign canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.mg-sign-hint {
+  position: absolute; left: 1rem; right: 1rem; bottom: 2.25rem; padding-top: .3rem; pointer-events: none;
+  /* sobre papel blanco también en modo oscuro: gris fijo derivado de la tinta */
+  border-top: 1px solid color-mix(in srgb, var(--mg-tinta-firma) 30%, var(--mg-papel));
+  color: color-mix(in srgb, var(--mg-tinta-firma) 65%, var(--mg-papel)); font-size: .875rem;
+}
+.mg-sign-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; }
+.mg-signature { display: block; max-width: 280px; width: 100%; border: 1px solid var(--mg-borde); border-radius: 8px; background: var(--mg-papel); }

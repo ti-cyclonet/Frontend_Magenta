@@ -133,6 +133,7 @@ export interface WorkOrder {
   findings: string | null;
   recommendations: string | null;
   signedByName: string | null;
+  signatureUrl: string | null;
   chargedAmount: number | null;
   currency: string;
   createdAt: string;
@@ -140,10 +141,24 @@ export interface WorkOrder {
   equipment?: { id: string; name: string } | null;
 }
 
+export type EvidenceStage = 'BEFORE' | 'DURING' | 'AFTER' | 'DOCUMENT';
+
+/** Foto de evidencia de la OT (Cloudinary). */
+export interface WorkOrderEvidence {
+  id: string;
+  stage: EvidenceStage;
+  url: string;
+  checklistKey: string | null;
+  caption: string | null;
+  takenAt: string | null;
+  createdAt: string;
+}
+
 export interface WorkOrderDetail extends WorkOrder {
   client: Client;
   equipment: (Equipment & { type: EquipmentType }) | null;
   costs: WorkOrderCost[];
+  evidence: WorkOrderEvidence[];
   commissionCharge: CommissionCharge | null;
   totals: { revenue: number; costs: number; commission: number; profit: number };
 }
