@@ -87,9 +87,26 @@
         }
         @if (wo.findings) { <h3>Lo que se encontró y se hizo</h3><p style="white-space:pre-line">{{ wo.findings }}</p> }
         @if (wo.recommendations) { <h3>Recomendaciones</h3><p style="white-space:pre-line">{{ wo.recommendations }}</p> }
-        @if (wo.signedByName) { <p class="mg-muted">Recibió: {{ wo.signedByName }}</p> }
-        @if (!checklist().length && !wo.findings && !wo.recommendations) { <p class="mg-muted">Sin observaciones.</p> }
+        @for (item of photoItems(); track item.key) {
+          <h3>{{ item.label }}</h3>
+          <mg-evidence-photos [workOrderId]="wo.id" [items]="wo.evidence" [checklistKey]="item.key" />
+        }
+        @if (wo.signedByName || wo.signatureUrl) {
+          <h3>Recibió</h3>
+          @if (wo.signedByName) { <p style="margin:0 0 .5rem">{{ wo.signedByName }}</p> }
+          @if (wo.signatureUrl) { <img class="mg-signature" [src]="wo.signatureUrl" [alt]="'Firma de ' + (wo.signedByName || 'quien recibió')" /> }
+        }
+        @if (!checklist().length && !photoItems().length && !wo.findings && !wo.recommendations) { <p class="mg-muted">Sin observaciones.</p> }
       </div>
+    }
+
+    @if (isOpen() || generalPhotos()) {
+      <div class="mg-section"><h2>Fotos</h2></div>
+      @if (isOpen()) {
+        <p class="mg-small mg-muted" style="margin:0">Tome fotos de antes, durante y después del trabajo. El cliente las verá en el informe.</p>
+      }
+      <mg-evidence-photos [workOrderId]="wo.id" [items]="wo.evidence" (itemsChange)="setEvidence($event)"
+                          [editable]="isOpen()" [defaultStage]="wo.status === 'SCHEDULED' ? 'BEFORE' : 'DURING'" />
     }
 
     @if (wo.status !== 'CANCELLED') {

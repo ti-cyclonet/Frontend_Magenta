@@ -6,13 +6,17 @@ import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { BiPipe, CopPipe, FechaPipe, newId, whatsappLink } from '../../core/format';
 import { COST_KIND, EQUIPMENT_STATUS, WORK_ORDER_KIND, WORK_ORDER_STATUS, entries } from '../../core/labels';
-import { ChecklistItemDef, CostKind, WorkOrderDetail } from '../../core/models';
+import { ChecklistItemDef, CostKind, WorkOrderDetail, WorkOrderEvidence } from '../../core/models';
+import { EvidencePhotosComponent } from '../../shared/evidence-photos.component';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
 
 @Component({
   selector: 'mg-work-order-detail',
   standalone: true,
-  imports: [BiPipe, RouterLink, ReactiveFormsModule, CopPipe, FechaPipe, BadgeComponent, ErrorComponent, LoadingComponent],
+  imports: [
+    BiPipe, RouterLink, ReactiveFormsModule, CopPipe, FechaPipe, BadgeComponent, ErrorComponent, LoadingComponent,
+    EvidencePhotosComponent,
+  ],
   templateUrl: './detail.page.html',
 })
 export class WorkOrderDetailPage implements OnInit {
@@ -54,6 +58,21 @@ export class WorkOrderDetailPage implements OnInit {
       .map((d) => ({ label: d.label, unit: d.unit, value: wo?.checklist?.[d.key], type: d.type }))
       .filter((r) => r.value !== undefined && r.value !== null && r.value !== '');
   });
+
+  /** Ítems "photo" del checklist que tienen fotos (para el informe). */
+  readonly photoItems = computed(() => {
+    const wo = this.wo();
+    const keys = new Set((wo?.evidence ?? []).map((e) => e.checklistKey));
+    return (wo?.equipment?.type?.checklist ?? []).filter((d) => d.type === 'photo' && keys.has(d.key));
+  });
+
+  /** Fotos generales (no ligadas a un ítem del checklist). */
+  readonly generalPhotos = computed(() => (this.wo()?.evidence ?? []).filter((e) => !e.checklistKey).length);
+
+  /** Fotos subidas o quitadas sin recargar la orden. */
+  setEvidence(list: WorkOrderEvidence[]) {
+    this.wo.update((wo) => (wo ? { ...wo, evidence: list } : wo));
+  }
 
   readonly costForm = this.fb.group({
     kind: ['PARTS' as CostKind],
