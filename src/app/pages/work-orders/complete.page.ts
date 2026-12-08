@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Input, OnInit, QueryList, ViewChild, ViewChildren, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -6,18 +6,21 @@ import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { CopPipe, dateInputToIso, isoToDateInput } from '../../core/format';
 import { EQUIPMENT_STATUS, entries } from '../../core/labels';
-import { ChecklistItemDef, EquipmentStatus, WorkOrderDetail } from '../../core/models';
+import { ChecklistItemDef, EquipmentStatus, WorkOrderDetail, WorkOrderEvidence } from '../../core/models';
+import { EvidencePhotosComponent } from '../../shared/evidence-photos.component';
+import { SignaturePadComponent } from '../../shared/signature-pad.component';
 import { ErrorComponent, LoadingComponent } from '../../shared/ui';
 
 /**
- * Cierre de la OT: checklist del tipo de equipo, valor cobrado (base de la
- * comisión de Magenta), informe, quién recibe y cómo queda el equipo. Cerrar
- * dos veces no cobra dos veces (el backend lo controla).
+ * Cierre de la OT: checklist del tipo de equipo (con sus fotos), fotos del
+ * trabajo, valor cobrado (base de la comisión de Magenta), informe, cómo queda
+ * el equipo y firma de quien recibe. Cerrar dos veces no cobra dos veces (el
+ * backend lo controla).
  */
 @Component({
   selector: 'mg-complete-work-order',
   standalone: true,
-  imports: [FormsModule, RouterLink, CopPipe, ErrorComponent, LoadingComponent],
+  imports: [FormsModule, RouterLink, CopPipe, ErrorComponent, LoadingComponent, EvidencePhotosComponent, SignaturePadComponent],
   templateUrl: './complete.page.html',
 })
 export class CompleteWorkOrderPage implements OnInit {
@@ -32,6 +35,13 @@ export class CompleteWorkOrderPage implements OnInit {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly confirming = signal(false);
+  readonly evidence = signal<WorkOrderEvidence[]>([]);
+  /** Firma tomada al revisar (el lienzo puede cambiar después). */
+  private signature: Blob | null = null;
+  readonly signed = signal(false);
+
+  @ViewChild(SignaturePadComponent) private pad?: SignaturePadComponent;
+  @ViewChildren(EvidencePhotosComponent) private photoLists?: QueryList<EvidencePhotosComponent>;
 
   answers: Record<string, unknown> = {};
   chargedAmount: number | null = null;
@@ -42,7 +52,6 @@ export class CompleteWorkOrderPage implements OnInit {
   nextMaintenance = '';
 
   readonly items = computed<ChecklistItemDef[]>(() => this.wo()?.equipment?.type?.checklist ?? []);
-  readonly hasPhotoItems = computed(() => this.items().some((i) => i.type === 'photo'));
 
   async ngOnInit() {
     try {
@@ -52,6 +61,7 @@ export class CompleteWorkOrderPage implements OnInit {
         return;
       }
       this.wo.set(wo);
+      this.evidence.set(wo.evidence ?? []);
       this.answers = { ...(wo.checklist ?? {}) };
       this.findings = wo.findings ?? '';
       this.recommendations = wo.recommendations ?? '';
@@ -77,11 +87,13 @@ export class CompleteWorkOrderPage implements OnInit {
     return isoToDateInput(d.toISOString());
   }
 
-  /** Obligatorios sin responder (las fotos todavía no bloquean, como en el backend). */
+  /** Obligatorios sin responder; una foto obligatoria necesita al menos una foto subida. */
   missing(): string[] {
+    const photos = new Set(this.evidence().map((e) => e.checklistKey).filter(Boolean));
     return this.items()
-      .filter((i) => i.required && i.type !== 'photo')
+      .filter((i) => i.required)
       .filter((i) => {
+        if (i.type === 'photo') return !photos.has(i.key);
         const v = this.answers[i.key];
         return i.type === 'check' ? v !== true : v === undefined || v === null || String(v).trim() === '';
       })
@@ -108,7 +120,25 @@ export class CompleteWorkOrderPage implements OnInit {
     }
   }
 
-  review() {
+  onPhotos(list: WorkOrderEvidence[]) {
+    this.evidence.set(list);
+    this.error.set(null);
+  }
+
+  photosOf(key: string | null): number {
+    return this.evidence().filter((e) => (e.checklistKey ?? null) === key).length;
+  }
+
+  async review() {
+    const unsent = this.photoLists?.reduce((n, list) => n + list.unsent, 0) ?? 0;
+    if (unsent) {
+      this.error.set(
+        unsent === 1
+          ? 'Hay una foto sin subir. Espere a que suba o descártela.'
+          : `Hay ${unsent} fotos sin subir. Espere a que suban o descártelas.`,
+      );
+      return;
+    }
     const missing = this.missing();
     if (missing.length) {
       this.error.set(`Falta responder: ${missing.join(', ')}.`);
@@ -116,6 +146,12 @@ export class CompleteWorkOrderPage implements OnInit {
     }
     if (this.chargedAmount === null || this.chargedAmount === undefined || Number.isNaN(Number(this.chargedAmount)) || Number(this.chargedAmount) < 0) {
       this.error.set('Escriba cuánto le cobró al cliente. Si no cobró, escriba 0.');
+      return;
+    }
+    this.signature = (await this.pad?.toPng()) ?? null;
+    this.signed.set(!!this.signature);
+    if (this.signature && !this.signedByName.trim()) {
+      this.error.set('Escriba el nombre de quien firma.');
       return;
     }
     this.error.set(null);
@@ -129,6 +165,8 @@ export class CompleteWorkOrderPage implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     try {
+      // La firma va primero: si no sube, la orden no se cierra sin ella.
+      if (this.signature) await firstValueFrom(this.api.setSignature(this.id, this.signature));
       await firstValueFrom(
         this.api.complete(this.id, {
           chargedAmount: Math.round(Number(this.chargedAmount) * 100) / 100,

@@ -39,6 +39,13 @@ export const COST_KIND: Record<CostKind, { label: string; icon: string }> = {
   OTHER: { label: 'Otros', icon: 'bi-three-dots' },
 };
 
+/** Etapa de la foto, en el orden en que se muestran. */
+export const EVIDENCE_STAGE: Record<'BEFORE' | 'DURING' | 'AFTER', string> = {
+  BEFORE: 'Antes',
+  DURING: 'Durante',
+  AFTER: 'Después',
+};
+
 export const CHARGE_STATUS: Record<ChargeStatus, Tone> = {
   ACCRUED: { label: 'Por facturar', icon: 'bi-hourglass-split', tone: 'azul' },
   INVOICED: { label: 'Facturada', icon: 'bi-receipt', tone: 'alerta' },
