@@ -102,6 +102,15 @@ export interface WorkOrderCost {
   total: number;
 }
 
+/** Precio frecuente del técnico: se elige al agregar un costo y se puede cambiar. */
+export interface CostPreset {
+  id: string;
+  kind: CostKind;
+  description: string;
+  quantity: number;
+  unitCost: number;
+}
+
 export interface CommissionCharge {
   id: string;
   grossAmount: number;
