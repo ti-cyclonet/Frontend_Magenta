@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, Input, NgZone, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
@@ -147,6 +147,7 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 export class AgendaPage implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private router = inject(Router);
+  private zone = inject(NgZone);
 
   @Input() set vista(v: string | undefined) {
     if (v === 'dia' || v === 'semana' || v === 'mes') this.mode.set(v);
@@ -225,10 +226,14 @@ export class AgendaPage implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.media?.addEventListener('change', this.onMedia);
-    this.timer = setInterval(() => {
-      this.todayKey.set(today());
-      this.nowMin.set(minutesOf(new Date().toISOString()));
-    }, 60_000);
+    // Fuera de la zona de Angular: un intervalo dentro no deja que la app quede
+    // "estable" y el service worker tardaría 30 s en registrarse.
+    this.timer = this.zone.runOutsideAngular(() =>
+      setInterval(() => {
+        this.todayKey.set(today());
+        this.nowMin.set(minutesOf(new Date().toISOString()));
+      }, 60_000),
+    );
   }
 
   ngOnDestroy() {
