@@ -56,6 +56,7 @@ export class ShellComponent implements OnInit {
   readonly nav: NavItem[] = [
     { path: '/inicio', label: 'Inicio', icon: 'bi-house-door' },
     { path: '/ordenes', label: 'Órdenes', icon: 'bi-clipboard-check' },
+    { path: '/agenda', label: 'Agenda', icon: 'bi-calendar3' },
     { path: '/clientes', label: 'Clientes', icon: 'bi-people' },
     { path: '/equipos', label: 'Equipos', icon: 'bi-gear-wide-connected' },
     { path: '/cuenta', label: 'Cuenta', icon: 'bi-person-circle' },

@@ -126,6 +126,8 @@ export class WorkOrderFormPage implements OnInit {
   @Input() id?: string;
   @Input() cliente?: string;
   @Input() equipo?: string;
+  /** Fecha y hora sugeridas (desde la agenda): AAAA-MM-DDTHH:mm. */
+  @Input() fecha?: string;
 
   readonly kinds = entries(WORK_ORDER_KIND);
   readonly durations = DURATIONS;
@@ -167,6 +169,7 @@ export class WorkOrderFormPage implements OnInit {
           address: wo.address ?? '',
         });
       } else {
+        if (this.fecha && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(this.fecha)) this.form.patchValue({ scheduledAt: this.fecha });
         this.clients.set(await firstValueFrom(this.api.clients({ take: 200 })));
         if (this.cliente && this.clients().some((c) => c.id === this.cliente)) {
           this.form.patchValue({ clientId: this.cliente });
