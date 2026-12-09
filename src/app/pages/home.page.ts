@@ -128,7 +128,8 @@ export class HomePage implements OnInit {
 
   ngOnInit() {
     const { from, to } = todayBounds();
-    const in7 = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    // Fin del día dentro de 7 días: la misma URL todo el día, así sirve lo guardado sin señal.
+    const in7 = new Date(new Date(to).getTime() + 7 * 86_400_000).toISOString();
     forkJoin({
       agenda: this.api.workOrders({ from, to, take: 50 }),
       progress: this.api.workOrders({ status: 'IN_PROGRESS', take: 20 }),

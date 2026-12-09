@@ -6,6 +6,7 @@ import { registerLocaleData } from '@angular/common';
 import localeEsCo from '@angular/common/locales/es-CO';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth.interceptor';
+import { offlineInterceptor } from './core/offline/offline.interceptor';
 import { isStaleBuildError, reloadForNewVersion } from './core/stale-build';
 
 registerLocaleData(localeEsCo);
@@ -22,7 +23,8 @@ export const appConfig: ApplicationConfig = {
         if (isStaleBuildError(e.error)) reloadForNewVersion(e.url);
       }),
     ),
-    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
+    // Primero el de sin conexión: guarda las lecturas y responde con ellas si no hay señal.
+    provideHttpClient(withFetch(), withInterceptors([offlineInterceptor, authInterceptor])),
     { provide: LOCALE_ID, useValue: 'es-CO' },
     // PWA: instalable y con la app guardada en el teléfono. Solo en producción
     // (en `ng serve` el service worker estorba la recarga en caliente).

@@ -10,6 +10,7 @@ import { ProfileStore, ThemeService } from '../../core/profile.store';
 import { ErrorComponent } from '../../shared/ui';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { AvatarStore } from '../../core/avatar.store';
+import { OfflineService } from '../../core/offline/offline.service';
 
 @Component({
   selector: 'mg-account',
@@ -104,6 +105,7 @@ export class AccountPage implements OnInit {
   readonly profile = inject(ProfileStore);
   readonly theme = inject(ThemeService);
   readonly avatar = inject(AvatarStore);
+  private offline = inject(OfflineService);
   private api = inject(ApiService);
   private auth = inject(AuthService);
 
@@ -180,7 +182,11 @@ export class AccountPage implements OnInit {
     }
   }
 
-  logout() {
+  async logout() {
+    const n = this.offline.pending().length;
+    if (n && !confirm(`Tiene ${n === 1 ? '1 cambio' : n + ' cambios'} sin enviar. Se enviarán cuando vuelva a ingresar con esta cuenta en este teléfono. ¿Desea cerrar sesión?`)) return;
+    // Lo guardado para trabajar sin conexión no queda en el teléfono (la cola sí, para enviarla).
+    await this.offline.clearCache();
     this.profile.clear();
     this.avatar.clear();
     this.auth.logout();
