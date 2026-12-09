@@ -136,6 +136,13 @@ export interface WorkOrder {
   signatureUrl: string | null;
   chargedAmount: number | null;
   currency: string;
+  /** Enlace del informe para el cliente (vence a los 90 días). */
+  reportToken?: string | null;
+  reportTokenExpiresAt?: string | null;
+  /** Calificación que dio el cliente desde el informe. */
+  clientRating?: number | null;
+  clientRatingComment?: string | null;
+  clientRatedAt?: string | null;
   createdAt: string;
   client?: { id: string; name: string; phone: string | null };
   equipment?: { id: string; name: string } | null;
@@ -193,4 +200,45 @@ export interface Statement {
     invoicedAt: string | null;
     paidAt: string | null;
   }[];
+}
+
+/** Informe público de una OT para el cliente (sin el valor cobrado ni costos). */
+export interface PublicReportPhoto {
+  id: string;
+  stage: EvidenceStage;
+  url: string;
+  caption: string | null;
+  takenAt: string | null;
+}
+
+export interface PublicReport {
+  code: string;
+  title: string;
+  kind: WorkOrderKind;
+  startedAt: string | null;
+  completedAt: string | null;
+  address: string | null;
+  technician: { name: string; phone: string | null };
+  client: { name: string };
+  equipment: {
+    name: string;
+    type: string;
+    icon: string | null;
+    brand: string | null;
+    model: string | null;
+    serial: string | null;
+    location: string | null;
+    status: EquipmentStatus;
+    nextMaintenanceAt: string | null;
+  } | null;
+  checklist: { key: string; label: string; type: 'check' | 'number' | 'text'; unit: string | null; value: unknown }[];
+  checklistPhotos: { key: string; label: string; photos: PublicReportPhoto[] }[];
+  photos: PublicReportPhoto[];
+  findings: string | null;
+  recommendations: string | null;
+  signedByName: string | null;
+  signatureUrl: string | null;
+  rating: { score: number; comment: string | null; ratedAt: string } | null;
+  canRate: boolean;
+  expiresAt: string;
 }

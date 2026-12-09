@@ -23,6 +23,12 @@ export const routes: Routes = [
     title: 'Activar Magenta · Magenta',
     loadComponent: () => import('./auth/activate.page').then((m) => m.ActivatePage),
   },
+  // Informe del trabajo para el cliente del técnico: público, por enlace.
+  {
+    path: 'informe/:token',
+    title: 'Informe del trabajo · Magenta',
+    loadComponent: () => import('./public/report.page').then((m) => m.PublicReportPage),
+  },
   {
     path: 'legal/:doc',
     loadComponent: () => import('./auth/legal.page').then((m) => m.LegalPage),

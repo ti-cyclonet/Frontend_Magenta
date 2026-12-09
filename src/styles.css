@@ -362,3 +362,32 @@ button.mg-item:hover { border-color: var(--mg-azul); }
 }
 .mg-sign-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; }
 .mg-signature { display: block; max-width: 280px; width: 100%; border: 1px solid var(--mg-borde); border-radius: 8px; background: var(--mg-papel); }
+
+/* ─── Informe público para el cliente (/informe/:token) ─────────────────────── */
+.mg-report { max-width: 720px; margin: 0 auto; }
+.mg-report-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.mg-report-title { font-size: 1.35rem; margin: .25rem 0 .75rem; }
+.mg-report-empty { text-align: center; padding: 2rem 1rem; }
+.mg-report-empty > .bi { font-size: 2.5rem; color: var(--mg-gris); }
+.mg-report-empty h1 { font-size: 1.25rem; margin: .5rem 0; }
+.mg-report-eq { display: flex; align-items: center; gap: .75rem; }
+.mg-report-foot { margin-top: 1.5rem; text-align: center; }
+.mg-pre { white-space: pre-line; }
+.mg-stars { display: flex; gap: .25rem; margin: 0; font-size: 1.5rem; color: var(--mg-azul-ui); }
+.mg-stars-input { display: flex; gap: .25rem; }
+.mg-stars-input button {
+  width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 12px;
+  background: transparent; color: var(--mg-azul-ui); font-size: 1.9rem; cursor: pointer;
+}
+.mg-stars-input button:hover { background: var(--mg-azul-suave); }
+.mg-stars-input button:focus-visible { outline: 3px solid var(--mg-azul-ui); outline-offset: 1px; }
+
+@media print {
+  .mg-no-print, .mg-update { display: none !important; }
+  body { background: #fff; }
+  .mg-card { break-inside: avoid; box-shadow: none; }
+  .mg-photo { break-inside: avoid; }
+  .mg-photos { grid-template-columns: repeat(4, 1fr); }
+}
+.mg-hr { border: 0; border-top: 1px solid var(--mg-borde); margin: .9rem 0; }
+.mg-report-link { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; margin-top: .5rem; }
