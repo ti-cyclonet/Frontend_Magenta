@@ -17,6 +17,8 @@ const RENEW_BEFORE_S = 120;
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   // Además del backend, la foto de perfil central de Authoriza (/users/me/avatar).
   if (!req.url.startsWith(environment.apiUrl) && req.url !== AVATAR_URL) return next(req);
+  // El informe para el cliente es público: sin token, y sin cerrar la sesión si algo falla.
+  if (req.url.startsWith(`${environment.apiUrl}/public/`)) return next(req);
   const auth = inject(AuthService);
   if (!auth.token()) return next(req);
 

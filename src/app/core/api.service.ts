@@ -5,7 +5,7 @@ import { environment } from '../../environments/environment';
 import {
   Client, ClientDetail, CostKind, Equipment, EquipmentDetail, EquipmentStatus, EquipmentType, MonthSummary,
   EvidenceStage, Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderEvidence, WorkOrderKind,
-  WorkOrderStatus,
+  WorkOrderStatus, PublicReport,
 } from './models';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -98,6 +98,20 @@ export class ApiService {
   }
   updateMe(data: { displayName?: string; phone?: string | null; city?: string | null }) {
     return this.http.patch<Technician>(`${this.base}/technicians/me`, data);
+  }
+
+  // Informe para el cliente (enlace público, sin el valor cobrado)
+  createReportLink(workOrderId: string) {
+    return this.http.post<{ token: string; expiresAt: string }>(`${this.base}/work-orders/${workOrderId}/report-link`, {});
+  }
+  revokeReportLink(workOrderId: string) {
+    return this.http.delete<{ revoked: boolean }>(`${this.base}/work-orders/${workOrderId}/report-link`);
+  }
+  publicReport(token: string) {
+    return this.http.get<PublicReport>(`${this.base}/public/reports/${encodeURIComponent(token)}`);
+  }
+  rateReport(token: string, data: { score: number; comment?: string }) {
+    return this.http.post<{ score: number; comment: string | null; ratedAt: string }>(`${this.base}/public/reports/${encodeURIComponent(token)}/rating`, data);
   }
 
   // Clientes
