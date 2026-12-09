@@ -156,12 +156,26 @@
       <div class="mg-section">
         <h2>Costos</h2>
         @if (!addingCost()) {
-          <button type="button" class="mg-btn mg-btn-ghost mg-btn-sm" (click)="addingCost.set(true)"><i class="bi bi-plus-lg" aria-hidden="true"></i>Agregar</button>
+          <button type="button" class="mg-btn mg-btn-ghost mg-btn-sm" (click)="openCost()"><i class="bi bi-plus-lg" aria-hidden="true"></i>Agregar</button>
         }
       </div>
 
       @if (addingCost()) {
         <form class="mg-card mg-form" [formGroup]="costForm" (ngSubmit)="addCost()" novalidate>
+          @if (presets().length) {
+            <div class="mg-field">
+              <label for="cost-preset">De mis precios</label>
+              <select id="cost-preset" class="mg-select" [value]="presetId()" (change)="applyPreset($any($event.target).value)">
+                <option value="">Escribir uno nuevo</option>
+                @for (g of presetGroups(); track g.kind) {
+                  <optgroup [label]="costKind[g.kind].label">
+                    @for (p of g.items; track p.id) { <option [value]="p.id">{{ p.description }} · {{ p.unitCost | cop }}</option> }
+                  </optgroup>
+                }
+              </select>
+              <span class="mg-hint">Lo puede ajustar antes de guardar. <a routerLink="/cuenta/precios">Editar mis precios</a></span>
+            </div>
+          }
           <div class="mg-seg" role="group" aria-label="Tipo de costo">
             @for (k of costKinds; track k[0]) {
               <button type="button" [attr.aria-pressed]="costForm.value.kind === k[0]" (click)="costForm.patchValue({ kind: k[0] })">
@@ -182,6 +196,12 @@
               <input id="cost-unit" class="mg-input" type="number" inputmode="numeric" min="0" step="1" formControlName="unitCost" />
             </div>
           </div>
+          @if (!presetId()) {
+            <label class="mg-check">
+              <input type="checkbox" [checked]="savePreset()" (change)="savePreset.set($any($event.target).checked)" />
+              <span>Guardar en mis precios para la próxima vez</span>
+            </label>
+          }
           <mg-error [message]="costError()" />
           <div class="mg-actions" style="margin-top:0">
             <button type="button" class="mg-btn mg-btn-ghost" (click)="addingCost.set(false); costError.set(null)">Cancelar</button>
