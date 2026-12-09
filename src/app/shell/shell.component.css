@@ -11,12 +11,6 @@
 }
 .top-brand { display: flex; align-items: center; }
 .top-user { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; text-decoration: none; }
-.avatar {
-  width: 36px; height: 36px; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--mg-azul-suave); color: var(--mg-tinta);
-  font: 600 .9rem var(--mg-font-marca); border: 2px solid var(--mg-azul);
-}
 
 .nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
