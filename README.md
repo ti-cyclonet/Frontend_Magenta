@@ -24,6 +24,7 @@ npm run build    # producción: dist/frontend-magenta/browser
 - **Registro:** `register-magenta` + código de verificación (`verify-magenta`). Una cuenta CycloNet existente activa Magenta con `activate-magenta`. Ambos envían la aceptación de términos y de datos con su versión (`src/app/core/legal.ts`).
 - **Altas sin duplicados:** clientes, equipos, órdenes, costos y fotos se crean con un UUID generado en el teléfono; si se reintenta por mala señal, el backend devuelve el mismo registro.
 - **Evidencias:** las fotos se reducen en el teléfono (máx. 1600 px, JPEG) y se suben de a una a `POST /work-orders/:id/evidence` (multipart); van a Cloudinary. Cada foto es de antes, durante o después, o de un ítem *foto* del checklist. La firma del cliente se dibuja en pantalla y se sube como PNG (`PUT /work-orders/:id/signature`) justo antes de terminar la orden. Componentes: `shared/evidence-photos.component.ts` y `shared/signature-pad.component.ts`.
+- **Agenda** (`/agenda`, `pages/agenda/`): las órdenes programadas por día, semana o mes, en hora de Colombia (semana de lunes a domingo). Día y semana van en una cuadrícula por horas (de 6 a. m. a 8 p. m., más si hay trabajos por fuera; los que se cruzan comparten el ancho); en el celular la semana es una lista por día. En el mes, tocar un día lo abre en la vista de día; tocar una hora libre crea una orden con esa fecha (`/ordenes/nueva?fecha=AAAA-MM-DDTHH:mm`). La vista y la fecha van en la URL (`?vista=semana&fecha=…`) y la vista elegida se recuerda en el teléfono. Usa `GET /work-orders?from&to` (hasta 200), que también queda guardado para ver la agenda sin señal.
 - **Sin conexión** (`core/offline/`):
   - **Lecturas:** `offline.interceptor.ts` guarda en IndexedDB cada respuesta GET del backend (por usuario y URL) y, sin señal (o si no responde en 15 s), responde con lo guardado. Con señal, `OfflineService.prefetch()` deja en el teléfono las órdenes abiertas con su detalle, los tipos de equipo y el perfil. Las URL de las consultas deben ser estables para que sirva lo guardado (p. ej. fechas redondeadas al día).
   - **Cambios:** iniciar, pausar o cancelar, fotos, checklist, costos, firma y terminar pasan por `OfflineService.mutate()`: con señal se envían; sin ella se guardan en orden en la cola (`outbox`, con las fotos en `blobs`), la orden guardada se actualiza para verlos y se envían solos al volver la señal. El backend acepta los reenvíos (ids del teléfono) y toma la hora del teléfono para iniciar y terminar.
@@ -42,7 +43,7 @@ npm run build    # producción: dist/frontend-magenta/browser
 - `src/app/shell/`: armazón (barra superior y navegación inferior en el celular, lateral desde 900 px).
 - `src/app/pages/`: inicio, órdenes (lista, formulario, detalle con costos, terminar), clientes, equipos y cuenta (perfil, estado de cuenta).
 
-Rutas en español: `/ingresar`, `/registro`, `/informe/:token` (pública), `/inicio`, `/ordenes`, `/clientes`, `/equipos`, `/cuenta`.
+Rutas en español: `/ingresar`, `/registro`, `/informe/:token` (pública), `/agenda`, `/inicio`, `/ordenes`, `/clientes`, `/equipos`, `/cuenta`.
 
 ## Despliegue (AWS Amplify)
 

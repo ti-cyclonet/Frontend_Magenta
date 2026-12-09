@@ -41,6 +41,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
       { path: 'inicio', title: 'Inicio · Magenta', loadComponent: () => import('./pages/home.page').then((m) => m.HomePage) },
 
+      { path: 'agenda', title: 'Agenda · Magenta', loadComponent: () => import('./pages/agenda/agenda.page').then((m) => m.AgendaPage) },
       { path: 'ordenes', title: 'Órdenes · Magenta', loadComponent: () => import('./pages/work-orders/list.page').then((m) => m.WorkOrdersPage) },
       { path: 'ordenes/nueva', title: 'Nueva orden · Magenta', loadComponent: () => import('./pages/work-orders/form.page').then((m) => m.WorkOrderFormPage) },
       { path: 'ordenes/:id', title: 'Orden · Magenta', loadComponent: () => import('./pages/work-orders/detail.page').then((m) => m.WorkOrderDetailPage) },
