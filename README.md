@@ -24,6 +24,9 @@ npm run build    # producción: dist/frontend-magenta/browser
 - **Registro:** `register-magenta` + código de verificación (`verify-magenta`). Una cuenta CycloNet existente activa Magenta con `activate-magenta`. Ambos envían la aceptación de términos y de datos con su versión (`src/app/core/legal.ts`).
 - **Altas sin duplicados:** clientes, equipos, órdenes, costos y fotos se crean con un UUID generado en el teléfono; si se reintenta por mala señal, el backend devuelve el mismo registro.
 - **Evidencias:** las fotos se reducen en el teléfono (máx. 1600 px, JPEG) y se suben de a una a `POST /work-orders/:id/evidence` (multipart); van a Cloudinary. Cada foto es de antes, durante o después, o de un ítem *foto* del checklist. La firma del cliente se dibuja en pantalla y se sube como PNG (`PUT /work-orders/:id/signature`) justo antes de terminar la orden. Componentes: `shared/evidence-photos.component.ts` y `shared/signature-pad.component.ts`.
+- **PWA:** se instala en la pantalla de inicio (`public/manifest.json`, íconos en `public/icons/`, sacados de `public/brand/icono-app.svg`). El service worker de Angular (`ngsw-config.json`, solo en el build de producción) guarda la app en el teléfono: abre rápido, con mala señal o sin ella, y una pestaña vieja ya no se queda sin sus archivos tras un despliegue. No guarda las respuestas del API (otro dominio). Cuando hay versión nueva, `shared/update-banner.component.ts` avisa y el técnico decide cuándo recargar (busca al volver a la app y cada 30 min).
+  - El manifest se llama `.json`, no `.webmanifest`, porque la regla de reescritura de Amplify solo deja pasar esas extensiones.
+  - Para probar el service worker en local: `npm run build` y servir `dist/frontend-magenta/browser` con fallback SPA en `localhost` (en `npm start` está apagado).
 
 ## Estructura
 
@@ -38,4 +41,4 @@ Rutas en español: `/ingresar`, `/registro`, `/inicio`, `/ordenes`, `/clientes`,
 
 `amplify.yml` compila y publica `dist/frontend-magenta/browser`. En la consola de Amplify, la app necesita la regla de reescritura de SPA (todas las rutas sin extensión → `/index.html`, 200) y el dominio `magenta.cyclonet.com.co`. Ver la sección de despliegue en `CLAUDE.md`.
 
-Pendiente: trabajo sin conexión y puente con Shotra.
+Pendiente: trabajo sin conexión (crear y cerrar órdenes sin señal) y puente con Shotra.
