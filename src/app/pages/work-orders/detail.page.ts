@@ -39,6 +39,18 @@ export class WorkOrderDetailPage implements OnInit {
   readonly costError = signal<string | null>(null);
   readonly addingCost = signal(false);
   readonly cancelReason = signal('');
+  readonly linkBusy = signal(false);
+  readonly linkError = signal<string | null>(null);
+  readonly copied = signal(false);
+  readonly confirmRevoke = signal(false);
+  /** Si el teléfono no deja copiar solo, el enlace queda a la vista para copiarlo a mano. */
+  readonly manualUrl = signal<string | null>(null);
+
+  /** El enlace del informe existe y no ha vencido. */
+  readonly reportActive = computed(() => {
+    const wo = this.wo();
+    return !!wo?.reportToken && !!wo.reportTokenExpiresAt && new Date(wo.reportTokenExpiresAt).getTime() > Date.now();
+  });
 
   readonly isOpen = computed(() => {
     const s = this.wo()?.status;
@@ -153,6 +165,76 @@ export class WorkOrderDetailPage implements OnInit {
   checkValue(value: unknown, type: string, unit?: string): string {
     if (type === 'check') return value === true ? 'Sí' : 'No';
     return `${value}${unit ? ' ' + unit : ''}`;
+  }
+
+  /** Enlace del informe para el cliente; lo crea si no hay uno vigente. */
+  private async reportUrl(): Promise<string> {
+    let wo = this.wo()!;
+    if (!this.reportActive()) {
+      const link = await firstValueFrom(this.api.createReportLink(wo.id));
+      this.wo.update((w) => (w ? { ...w, reportToken: link.token, reportTokenExpiresAt: link.expiresAt } : w));
+      wo = this.wo()!;
+    }
+    return `${location.origin}/informe/${wo.reportToken}`;
+  }
+
+  async sendReport() {
+    const wo = this.wo();
+    if (!wo) return;
+    // Se abre la ventana ya (dentro del toque) para que el navegador no la bloquee.
+    const win = window.open('', '_blank');
+    this.linkBusy.set(true);
+    this.linkError.set(null);
+    try {
+      const url = await this.reportUrl();
+      const text = `Hola, ${wo.client.name}. Le comparto el informe del trabajo ${wo.code} (${wo.title}): ${url}`;
+      const phone = whatsappLink(wo.client.phone);
+      const wa = `${phone ?? 'https://wa.me/'}?text=${encodeURIComponent(text)}`;
+      if (win) win.location.href = wa;
+      else location.assign(wa);
+    } catch (err) {
+      win?.close();
+      this.linkError.set(errorMessage(err, 'No se pudo crear el enlace. Intente de nuevo.'));
+    } finally {
+      this.linkBusy.set(false);
+    }
+  }
+
+  async copyReport() {
+    this.linkBusy.set(true);
+    this.linkError.set(null);
+    try {
+      const url = await this.reportUrl();
+      try {
+        await navigator.clipboard.writeText(url);
+        this.manualUrl.set(null);
+        this.copied.set(true);
+        setTimeout(() => this.copied.set(false), 2500);
+      } catch {
+        this.manualUrl.set(url);
+      }
+    } catch (err) {
+      this.linkError.set(errorMessage(err, 'No se pudo crear el enlace. Intente de nuevo.'));
+    } finally {
+      this.linkBusy.set(false);
+    }
+  }
+
+  async revokeReport() {
+    const wo = this.wo();
+    if (!wo) return;
+    this.linkBusy.set(true);
+    this.linkError.set(null);
+    try {
+      await firstValueFrom(this.api.revokeReportLink(wo.id));
+      this.wo.update((w) => (w ? { ...w, reportToken: null, reportTokenExpiresAt: null } : w));
+      this.manualUrl.set(null);
+    } catch (err) {
+      this.linkError.set(errorMessage(err, 'No se pudo desactivar el enlace.'));
+    } finally {
+      this.linkBusy.set(false);
+      this.confirmRevoke.set(false);
+    }
   }
 
   private async run(action: () => Promise<unknown>) {

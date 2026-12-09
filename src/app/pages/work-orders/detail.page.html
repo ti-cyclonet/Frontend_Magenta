@@ -98,6 +98,49 @@
         }
         @if (!checklist().length && !photoItems().length && !wo.findings && !wo.recommendations) { <p class="mg-muted">Sin observaciones.</p> }
       </div>
+
+      <div class="mg-section"><h2>Enviar al cliente</h2></div>
+      <div class="mg-card">
+        @if (wo.clientRating) {
+          <p class="mg-label" style="margin:0">Calificación del cliente</p>
+          <p class="mg-stars" [attr.aria-label]="wo.clientRating + ' de 5 estrellas'">
+            @for (n of [1, 2, 3, 4, 5]; track n) { <i class="bi" [class.bi-star-fill]="n <= wo.clientRating" [class.bi-star]="n > wo.clientRating" aria-hidden="true"></i> }
+          </p>
+          @if (wo.clientRatingComment) { <p class="mg-pre" style="margin:.35rem 0 0">“{{ wo.clientRatingComment }}”</p> }
+          <hr class="mg-hr" />
+        }
+        <p class="mg-small mg-muted" style="margin:0">
+          El cliente abre el informe con un enlace, sin cuenta: ve la lista de revisión, las fotos y la firma, y lo puede guardar en PDF. <strong>No ve el valor cobrado.</strong>
+          @if (wo.source === 'DIRECT') { También puede calificar el trabajo. }
+        </p>
+        <div class="mg-actions">
+          <button type="button" class="mg-btn" [disabled]="linkBusy()" (click)="sendReport()">
+            <i class="bi bi-whatsapp" aria-hidden="true"></i>Enviar por WhatsApp</button>
+          <button type="button" class="mg-btn mg-btn-sec" [disabled]="linkBusy()" (click)="copyReport()">
+            <i class="bi" [class.bi-check-lg]="copied()" [class.bi-link-45deg]="!copied()" aria-hidden="true"></i>{{ copied() ? 'Enlace copiado' : 'Copiar enlace' }}</button>
+        </div>
+        @if (reportActive()) {
+          <div class="mg-report-link">
+            <span class="mg-small mg-muted">El enlace funciona hasta el {{ wo.reportTokenExpiresAt | fecha }}.</span>
+            @if (confirmRevoke()) {
+              <span class="mg-photo-btns">
+                <button type="button" class="mg-btn mg-btn-sm mg-btn-danger" [disabled]="linkBusy()" (click)="revokeReport()">Sí, desactivar</button>
+                <button type="button" class="mg-btn mg-btn-sm mg-btn-sec" (click)="confirmRevoke.set(false)">No</button>
+              </span>
+            } @else {
+              <button type="button" class="mg-btn mg-btn-ghost mg-btn-sm" (click)="confirmRevoke.set(true)">Desactivar enlace</button>
+            }
+          </div>
+        }
+        @if (manualUrl(); as url) {
+          <div class="mg-field" style="margin-top:.5rem">
+            <label for="report-url">Copie el enlace</label>
+            <input id="report-url" class="mg-input" readonly [value]="url" (focus)="$any($event.target).select()" />
+            <span class="mg-hint">Su teléfono no dejó copiarlo solo: mantenga presionado el enlace y elija Copiar.</span>
+          </div>
+        }
+        <mg-error [message]="linkError()" />
+      </div>
     }
 
     @if (isOpen() || generalPhotos()) {
