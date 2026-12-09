@@ -4,6 +4,7 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import { AVATAR_URL } from './avatar.store';
+import { isNetworkError } from './offline/offline.service';
 
 /** Antes de que venza (o si ya venció hace poco) se renueva el token. */
 const RENEW_BEFORE_S = 120;
@@ -28,7 +29,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const renewThen = () =>
     auth.renew().pipe(
       catchError((err) => {
-        auth.logout('expired');
+        // Sin señal no se cierra la sesión: se renueva al volver (y la cola espera).
+        if (!isNetworkError(err)) auth.logout('expired');
         return throwError(() => err);
       }),
       switchMap(() => next(withToken(req))),

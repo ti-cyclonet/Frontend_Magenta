@@ -1,4 +1,4 @@
-import { Component, ElementRef, Input, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, Input, OnInit, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -8,6 +8,7 @@ import { BiPipe, CopPipe, FechaPipe, newId, whatsappLink } from '../../core/form
 import { COST_KIND, EQUIPMENT_STATUS, WORK_ORDER_KIND, WORK_ORDER_STATUS, entries } from '../../core/labels';
 import { ChecklistItemDef, CostKind, WorkOrderDetail, WorkOrderEvidence } from '../../core/models';
 import { EvidencePhotosComponent } from '../../shared/evidence-photos.component';
+import { OfflineService } from '../../core/offline/offline.service';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
 
 @Component({
@@ -21,6 +22,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
 })
 export class WorkOrderDetailPage implements OnInit {
   private api = inject(ApiService);
+  readonly offline = inject(OfflineService);
   private fb = inject(FormBuilder);
 
   @Input() id!: string;
@@ -93,6 +95,16 @@ export class WorkOrderDetailPage implements OnInit {
     unitCost: [null as number | null, [Validators.required, Validators.min(0)]],
   });
   private costId = newId();
+
+  constructor() {
+    // Cuando se envían cambios guardados sin señal, se vuelve a leer la orden del servidor.
+    let first = true;
+    effect(() => {
+      this.offline.version();
+      if (first) return void (first = false);
+      untracked(() => this.load());
+    });
+  }
 
   ngOnInit() {
     this.load();

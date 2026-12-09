@@ -1,7 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, from } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { newId } from './format';
+import { OfflineService } from './offline/offline.service';
 import {
   Client, ClientDetail, CostKind, Equipment, EquipmentDetail, EquipmentStatus, EquipmentType, MonthSummary,
   EvidenceStage, Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderEvidence, WorkOrderKind,
@@ -70,6 +72,8 @@ export interface WorkOrderInput {
 
 export interface CompleteInput {
   chargedAmount: number;
+  /** Hora del cierre en el teléfono; por defecto, ahora. */
+  completedAt?: string;
   checklist?: Record<string, unknown>;
   findings?: string;
   recommendations?: string;
@@ -90,6 +94,7 @@ export interface CostInput {
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
+  private offline = inject(OfflineService);
   private base = environment.apiUrl;
 
   // Perfil
@@ -164,41 +169,157 @@ export class ApiService {
   createWorkOrder(data: WorkOrderInput) {
     return this.http.post<WorkOrder>(`${this.base}/work-orders`, data);
   }
+  // ── Cambios de la orden: funcionan sin conexión (OfflineService) ──
   updateWorkOrder(id: string, data: WorkOrderInput) {
-    return this.http.patch<WorkOrder>(`${this.base}/work-orders/${id}`, data);
+    return this.offline.mutate<WorkOrder>(
+      { kind: 'update', label: 'Cambios de la orden', workOrderId: id, method: 'PATCH', url: `${this.base}/work-orders/${id}`, body: data },
+      async () =>
+        (await this.offline.patchWorkOrder(id, (wo) => {
+          const { checklist, ...rest } = data as WorkOrderInput & { checklist?: Record<string, unknown> };
+          Object.assign(wo, rest);
+          if (checklist) wo.checklist = { ...wo.checklist, ...checklist };
+        })) as WorkOrder,
+    );
   }
   changeStatus(id: string, status: 'IN_PROGRESS' | 'ON_HOLD' | 'CANCELLED', reason?: string) {
-    return this.http.post<WorkOrder>(`${this.base}/work-orders/${id}/status`, { status, reason });
+    const at = new Date().toISOString();
+    const label = { IN_PROGRESS: 'Iniciar la orden', ON_HOLD: 'Pausar la orden', CANCELLED: 'Cancelar la orden' }[status];
+    return this.offline.mutate<WorkOrder>(
+      { kind: 'status', label, workOrderId: id, method: 'POST', url: `${this.base}/work-orders/${id}/status`, body: { status, reason, at } },
+      async () =>
+        (await this.offline.patchWorkOrder(id, (wo) => {
+          wo.status = status;
+          if (status === 'IN_PROGRESS' && !wo.startedAt) wo.startedAt = at;
+          if (status === 'CANCELLED') Object.assign(wo, { cancelledAt: at, cancelReason: reason ?? null });
+        })) as WorkOrder,
+    );
   }
   complete(id: string, data: CompleteInput) {
-    return this.http.post<WorkOrder>(`${this.base}/work-orders/${id}/complete`, data);
+    // La hora del cierre es la del teléfono (si se envía después, no cambia).
+    const body = { ...data, completedAt: data.completedAt ?? new Date().toISOString() };
+    return this.offline.mutate<WorkOrder>(
+      { kind: 'complete', label: 'Terminar la orden', workOrderId: id, method: 'POST', url: `${this.base}/work-orders/${id}/complete`, body },
+      async () =>
+        (await this.offline.patchWorkOrder(id, (wo) => {
+          Object.assign(wo, {
+            status: 'COMPLETED',
+            completedAt: body.completedAt,
+            startedAt: wo.startedAt ?? body.completedAt,
+            checklist: { ...wo.checklist, ...(body.checklist ?? {}) },
+            findings: body.findings ?? null,
+            recommendations: body.recommendations ?? null,
+            signedByName: body.signedByName ?? null,
+            chargedAmount: body.chargedAmount,
+          });
+          if (wo.equipment) {
+            if (body.equipmentStatus) wo.equipment.status = body.equipmentStatus;
+            if (body.nextMaintenanceAt) wo.equipment.nextMaintenanceAt = body.nextMaintenanceAt;
+          }
+          // La comisión la calcula el servidor al recibir el cierre.
+          wo.totals = { ...wo.totals, revenue: body.chargedAmount, profit: body.chargedAmount - wo.totals.costs - wo.totals.commission };
+        })) as WorkOrder,
+    );
   }
   addCost(id: string, data: CostInput) {
-    return this.http.post<WorkOrderCost>(`${this.base}/work-orders/${id}/costs`, data);
+    const input = { ...data, id: data.id ?? newId() };
+    const quantity = input.quantity ?? 1;
+    const cost = { ...input, workOrderId: id, quantity, total: Math.round(quantity * input.unitCost * 100) / 100, createdAt: new Date().toISOString() } as unknown as WorkOrderCost;
+    return this.offline.mutate<WorkOrderCost>(
+      { kind: 'cost', label: `Costo: ${input.description}`, workOrderId: id, localId: input.id, method: 'POST', url: `${this.base}/work-orders/${id}/costs`, body: input },
+      async () => {
+        await this.offline.patchWorkOrder(id, (wo) => {
+          if (wo.costs.some((c) => c.id === cost.id)) return;
+          wo.costs = [...wo.costs, cost];
+          wo.totals = { ...wo.totals, costs: wo.totals.costs + cost.total, profit: wo.totals.profit - cost.total };
+        });
+        return cost;
+      },
+    );
   }
   removeCost(id: string, costId: string) {
-    return this.http.delete<void>(`${this.base}/work-orders/${id}/costs/${costId}`);
+    const unpatch = () =>
+      this.offline.patchWorkOrder(id, (wo) => {
+        const c = wo.costs.find((x) => x.id === costId);
+        if (!c) return;
+        wo.costs = wo.costs.filter((x) => x.id !== costId);
+        wo.totals = { ...wo.totals, costs: wo.totals.costs - c.total, profit: wo.totals.profit + c.total };
+      });
+    return from(
+      (async () => {
+        // Un costo que no ha salido del teléfono se quita de la cola.
+        if (await this.offline.dropLocal(costId)) {
+          await unpatch();
+          return undefined as void;
+        }
+        await new Promise<void>((resolve, reject) =>
+          this.offline
+            .mutate<unknown>(
+              { kind: 'cost-delete', label: 'Quitar un costo', workOrderId: id, method: 'DELETE', url: `${this.base}/work-orders/${id}/costs/${costId}` },
+              async () => unpatch(),
+            )
+            .subscribe({ next: () => resolve(), error: reject }),
+        );
+      })(),
+    );
   }
 
   // Evidencias y firma (multipart)
   /** Sube una foto con el UUID del teléfono: reintentarla no la duplica. */
   addEvidence(id: string, data: EvidenceInput, photo: Blob) {
-    const form = new FormData();
-    form.append('id', data.id);
-    if (data.stage) form.append('stage', data.stage);
-    if (data.checklistKey) form.append('checklistKey', data.checklistKey);
-    if (data.caption) form.append('caption', data.caption);
-    if (data.takenAt) form.append('takenAt', data.takenAt);
-    form.append('file', photo, `${data.id}.jpg`);
-    return this.http.post<WorkOrderEvidence>(`${this.base}/work-orders/${id}/evidence`, form);
+    const fields: Record<string, string> = { id: data.id };
+    if (data.stage) fields['stage'] = data.stage;
+    if (data.checklistKey) fields['checklistKey'] = data.checklistKey;
+    if (data.caption) fields['caption'] = data.caption;
+    if (data.takenAt) fields['takenAt'] = data.takenAt;
+    const blobKey = `ev-${data.id}`;
+    return this.offline.mutate<WorkOrderEvidence>(
+      { kind: 'evidence', label: 'Foto', workOrderId: id, localId: data.id, method: 'POST', url: `${this.base}/work-orders/${id}/evidence`,
+        form: { fields, blobKey, fileName: `${data.id}.jpg` } },
+      async () => {
+        const ev: WorkOrderEvidence = {
+          id: data.id, stage: data.stage ?? 'AFTER', url: this.offline.localUrl(blobKey), checklistKey: data.checklistKey ?? null,
+          caption: data.caption ?? null, takenAt: data.takenAt ?? null, createdAt: new Date().toISOString(),
+        };
+        await this.offline.patchWorkOrder(id, (wo) => {
+          wo.evidence = [...wo.evidence.filter((e) => e.id !== ev.id), ev];
+        });
+        return ev;
+      },
+      photo,
+    );
   }
   removeEvidence(id: string, evidenceId: string) {
-    return this.http.delete<{ deleted: boolean }>(`${this.base}/work-orders/${id}/evidence/${evidenceId}`);
+    const unpatch = () => this.offline.patchWorkOrder(id, (wo) => { wo.evidence = wo.evidence.filter((e) => e.id !== evidenceId); });
+    return from(
+      (async () => {
+        // Una foto que no ha salido del teléfono se quita de la cola.
+        if (await this.offline.dropLocal(evidenceId)) {
+          await unpatch();
+          return { deleted: true };
+        }
+        return new Promise<{ deleted: boolean }>((resolve, reject) =>
+          this.offline
+            .mutate<{ deleted: boolean }>(
+              { kind: 'evidence-delete', label: 'Quitar una foto', workOrderId: id, method: 'DELETE', url: `${this.base}/work-orders/${id}/evidence/${evidenceId}` },
+              async () => (await unpatch(), { deleted: true }),
+            )
+            .subscribe({ next: resolve, error: reject }),
+        );
+      })(),
+    );
   }
   setSignature(id: string, png: Blob) {
-    const form = new FormData();
-    form.append('file', png, 'firma.png');
-    return this.http.put<{ signatureUrl: string }>(`${this.base}/work-orders/${id}/signature`, form);
+    const blobKey = `sig-${id}`;
+    return this.offline.mutate<{ signatureUrl: string }>(
+      { kind: 'signature', label: 'Firma del cliente', workOrderId: id, method: 'PUT', url: `${this.base}/work-orders/${id}/signature`,
+        form: { fields: {}, blobKey, fileName: 'firma.png' } },
+      async () => {
+        const signatureUrl = this.offline.localUrl(blobKey);
+        await this.offline.patchWorkOrder(id, (wo) => { wo.signatureUrl = signatureUrl; });
+        return { signatureUrl };
+      },
+      png,
+    );
   }
 
   // Comisión de Magenta
