@@ -6,6 +6,7 @@ import { newId } from '../core/format';
 import { EVIDENCE_STAGE, entries } from '../core/labels';
 import { EvidenceStage, WorkOrderEvidence } from '../core/models';
 import { MAX_UPLOAD_BYTES, compressPhoto } from '../core/photos';
+import { OfflineService } from '../core/offline/offline.service';
 
 interface Pending {
   id: string;
@@ -39,7 +40,7 @@ const STAGE_ORDER: EvidenceStage[] = ['BEFORE', 'DURING', 'AFTER', 'DOCUMENT'];
     <div class="mg-photos">
       @for (e of shown(); track e.id) {
         <figure class="mg-photo">
-          <a [href]="e.url" target="_blank" rel="noopener" [attr.aria-label]="'Ver foto ' + (label(e) || '') + ' en tamaño completo'">
+          <a [href]="offline.src(e.url)" target="_blank" rel="noopener" [attr.aria-label]="'Ver foto ' + (label(e) || '') + ' en tamaño completo'">
             <img [src]="thumb(e.url)" alt="" loading="lazy" />
           </a>
           @if (!checklistKey) { <figcaption>{{ label(e) }}</figcaption> }
@@ -89,6 +90,7 @@ const STAGE_ORDER: EvidenceStage[] = ['BEFORE', 'DURING', 'AFTER', 'DOCUMENT'];
 })
 export class EvidencePhotosComponent implements OnDestroy {
   private api = inject(ApiService);
+  readonly offline = inject(OfflineService);
 
   @Input({ required: true }) workOrderId!: string;
   /** Todas las fotos de la OT; el componente muestra las que le tocan. */
@@ -125,6 +127,7 @@ export class EvidencePhotosComponent implements OnDestroy {
 
   /** Miniatura de Cloudinary (300 px) en vez de la foto completa. */
   thumb(url: string): string {
+    if (url.startsWith('local:')) return this.offline.src(url);
     return url.includes('/image/upload/') ? url.replace('/image/upload/', '/image/upload/c_fill,w_300,h_300,q_auto,f_auto/') : url;
   }
 

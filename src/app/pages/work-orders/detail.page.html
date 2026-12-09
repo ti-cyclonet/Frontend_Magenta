@@ -94,7 +94,7 @@
         @if (wo.signedByName || wo.signatureUrl) {
           <h3>Recibió</h3>
           @if (wo.signedByName) { <p style="margin:0 0 .5rem">{{ wo.signedByName }}</p> }
-          @if (wo.signatureUrl) { <img class="mg-signature" [src]="wo.signatureUrl" [alt]="'Firma de ' + (wo.signedByName || 'quien recibió')" /> }
+          @if (wo.signatureUrl) { <img class="mg-signature" [src]="offline.src(wo.signatureUrl)" [alt]="'Firma de ' + (wo.signedByName || 'quien recibió')" /> }
         }
         @if (!checklist().length && !photoItems().length && !wo.findings && !wo.recommendations) { <p class="mg-muted">Sin observaciones.</p> }
       </div>

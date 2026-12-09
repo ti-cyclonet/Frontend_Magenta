@@ -4,6 +4,8 @@ import { LogoComponent } from '../shared/logo.component';
 import { ProfileStore } from '../core/profile.store';
 import { AvatarStore } from '../core/avatar.store';
 import { AvatarComponent } from '../shared/avatar.component';
+import { SyncStatusComponent } from '../shared/sync-status.component';
+import { OfflineService } from '../core/offline/offline.service';
 
 interface NavItem {
   path: string;
@@ -18,7 +20,7 @@ interface NavItem {
 @Component({
   selector: 'mg-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LogoComponent, AvatarComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LogoComponent, AvatarComponent, SyncStatusComponent],
   template: `
     <a class="skip" href="#contenido">Saltar al contenido</a>
     <header class="top">
@@ -40,6 +42,7 @@ interface NavItem {
     </nav>
 
     <main id="contenido" class="main" tabindex="-1">
+      <mg-sync-status />
       <router-outlet />
     </main>
   `,
@@ -48,6 +51,7 @@ interface NavItem {
 export class ShellComponent implements OnInit {
   private profile = inject(ProfileStore);
   private avatar = inject(AvatarStore);
+  private offline = inject(OfflineService);
 
   readonly nav: NavItem[] = [
     { path: '/inicio', label: 'Inicio', icon: 'bi-house-door' },
@@ -60,5 +64,7 @@ export class ShellComponent implements OnInit {
   ngOnInit() {
     this.profile.load();
     this.avatar.load();
+    // Deja en el teléfono las órdenes abiertas, por si luego no hay señal.
+    void this.offline.prefetch();
   }
 }
