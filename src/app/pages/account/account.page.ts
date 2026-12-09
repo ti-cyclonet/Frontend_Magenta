@@ -8,17 +8,30 @@ import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/errors';
 import { ProfileStore, ThemeService } from '../../core/profile.store';
 import { ErrorComponent } from '../../shared/ui';
+import { AvatarComponent } from '../../shared/avatar.component';
+import { AvatarStore } from '../../core/avatar.store';
 
 @Component({
   selector: 'mg-account',
   standalone: true,
-  imports: [FormsModule, RouterLink, ErrorComponent],
+  imports: [FormsModule, RouterLink, ErrorComponent, AvatarComponent],
   template: `
     <div class="mg-page">
       <div class="mg-page-head"><h1>Mi cuenta</h1></div>
 
       @if (profile.technician(); as t) {
         <div class="mg-card">
+          <div class="mg-avatar-row">
+            <mg-avatar [size]="72" />
+            <div>
+              <label class="mg-btn mg-btn-sec mg-btn-sm mg-file-btn" [attr.aria-disabled]="avatarBusy() || null">
+                <input type="file" accept="image/*" [disabled]="avatarBusy()" (change)="pickAvatar($event)" />
+                <i class="bi bi-camera" aria-hidden="true"></i>{{ avatarBusy() ? 'Subiendo…' : avatar.url() ? 'Cambiar foto' : 'Poner foto' }}
+              </label>
+              <p class="mg-small mg-muted" style="margin:.35rem 0 0">Es la misma foto en todas las apps de CycloNet, como Shotra.</p>
+            </div>
+          </div>
+          <mg-error [message]="avatarError()" />
           <dl class="mg-dl">
             <dt>Correo</dt><dd>{{ t.email }}</dd>
             <dt>Cuenta</dt><dd class="mg-num">{{ account(t.accountNumber) }}</dd>
@@ -90,6 +103,7 @@ import { ErrorComponent } from '../../shared/ui';
 export class AccountPage implements OnInit {
   readonly profile = inject(ProfileStore);
   readonly theme = inject(ThemeService);
+  readonly avatar = inject(AvatarStore);
   private api = inject(ApiService);
   private auth = inject(AuthService);
 
@@ -97,6 +111,8 @@ export class AccountPage implements OnInit {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly saved = signal(false);
+  readonly avatarBusy = signal(false);
+  readonly avatarError = signal<string | null>(null);
   displayName = '';
   phone = '';
   city = '';
@@ -115,6 +131,28 @@ export class AccountPage implements OnInit {
 
   ngOnInit() {
     this.profile.load();
+    // La vigente: pudo cambiarla en otra app con esta sesión abierta.
+    this.avatar.load(true);
+  }
+
+  async pickAvatar(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.avatarError.set(null);
+    if (!file.type.startsWith('image/')) {
+      this.avatarError.set('Elija una foto.');
+      return;
+    }
+    this.avatarBusy.set(true);
+    try {
+      await this.avatar.upload(file);
+    } catch (err) {
+      this.avatarError.set(errorMessage(err, 'No se pudo cambiar la foto. Intente de nuevo.'));
+    } finally {
+      this.avatarBusy.set(false);
+    }
   }
 
   account(n: number) {
@@ -144,6 +182,7 @@ export class AccountPage implements OnInit {
 
   logout() {
     this.profile.clear();
+    this.avatar.clear();
     this.auth.logout();
   }
 }

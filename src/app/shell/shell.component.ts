@@ -2,6 +2,8 @@ import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LogoComponent } from '../shared/logo.component';
 import { ProfileStore } from '../core/profile.store';
+import { AvatarStore } from '../core/avatar.store';
+import { AvatarComponent } from '../shared/avatar.component';
 
 interface NavItem {
   path: string;
@@ -16,13 +18,13 @@ interface NavItem {
 @Component({
   selector: 'mg-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LogoComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LogoComponent, AvatarComponent],
   template: `
     <a class="skip" href="#contenido">Saltar al contenido</a>
     <header class="top">
       <a routerLink="/inicio" class="top-brand" aria-label="Magenta, ir al inicio"><mg-logo [height]="52" /></a>
       <a routerLink="/cuenta" class="top-user" aria-label="Mi cuenta">
-        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <mg-avatar [size]="36" />
       </a>
     </header>
 
@@ -45,6 +47,7 @@ interface NavItem {
 })
 export class ShellComponent implements OnInit {
   private profile = inject(ProfileStore);
+  private avatar = inject(AvatarStore);
 
   readonly nav: NavItem[] = [
     { path: '/inicio', label: 'Inicio', icon: 'bi-house-door' },
@@ -56,11 +59,6 @@ export class ShellComponent implements OnInit {
 
   ngOnInit() {
     this.profile.load();
-  }
-
-  initials(): string {
-    const name = this.profile.technician()?.displayName || '';
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || 'M';
+    this.avatar.load();
   }
 }

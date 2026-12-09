@@ -160,6 +160,22 @@ a.mg-item:hover { border-color: var(--mg-azul); }
 }
 @media (min-width: 900px) { .mg-fab { bottom: 2rem; right: 2rem; } }
 
+/* Foto del técnico (la del ecosistema CycloNet) o sus iniciales */
+.mg-avatar {
+  --mg-avatar-size: 36px;
+  width: var(--mg-avatar-size); height: var(--mg-avatar-size); border-radius: 50%; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+  background: var(--mg-azul-suave); color: var(--mg-tinta);
+  font: 600 calc(var(--mg-avatar-size) * .36) var(--mg-font-marca); border: 2px solid var(--mg-azul);
+}
+.mg-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.mg-avatar-row { display: flex; align-items: center; gap: 1rem; margin-bottom: .75rem; }
+/* Botón que abre la cámara o la galería (input de archivo oculto) */
+.mg-file-btn { position: relative; }
+.mg-file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.mg-file-btn:focus-within { outline: 3px solid var(--mg-azul-ui); outline-offset: 2px; }
+.mg-file-btn[aria-disabled="true"] { opacity: .6; pointer-events: none; }
+
 /* Aviso de versión nueva (PWA), arriba para no tapar la barra inferior ni el botón de crear */
 .mg-update {
   position: fixed; z-index: 30; left: .5rem; right: .5rem;

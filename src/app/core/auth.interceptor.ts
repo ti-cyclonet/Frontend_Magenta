@@ -3,18 +3,20 @@ import { inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
+import { AVATAR_URL } from './avatar.store';
 
 /** Antes de que venza (o si ya venció hace poco) se renueva el token. */
 const RENEW_BEFORE_S = 120;
 
 /**
- * Solo las peticiones al backend de Magenta llevan el token. Si está por
+ * Solo las peticiones al backend de Magenta (y la foto de perfil) llevan el token. Si está por
  * vencer se renueva antes; si el backend responde 401, se renueva una vez y
  * se reintenta. Si Authoriza no lo renueva (sesión al máximo, cuenta
  * suspendida), se cierra la sesión.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!req.url.startsWith(environment.apiUrl)) return next(req);
+  // Además del backend, la foto de perfil central de Authoriza (/users/me/avatar).
+  if (!req.url.startsWith(environment.apiUrl) && req.url !== AVATAR_URL) return next(req);
   const auth = inject(AuthService);
   if (!auth.token()) return next(req);
 

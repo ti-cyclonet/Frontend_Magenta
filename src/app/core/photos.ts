@@ -7,11 +7,11 @@ const QUALITY = 0.8;
 /** El mismo tope del backend. */
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
-/** JPEG de máximo 1600 px por lado. Si el navegador no puede leerla (p. ej. HEIC), se envía tal cual. */
-export async function compressPhoto(file: File): Promise<Blob> {
+/** JPEG de máximo `maxSide` px por lado (1600 por defecto). Si el navegador no puede leerla (p. ej. HEIC), se envía tal cual. */
+export async function compressPhoto(file: File, maxSide = MAX_SIDE): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
     const w = Math.round(bitmap.width * scale);
     const h = Math.round(bitmap.height * scale);
     const canvas = document.createElement('canvas');
