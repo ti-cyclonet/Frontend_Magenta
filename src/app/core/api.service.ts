@@ -7,7 +7,7 @@ import { OfflineService } from './offline/offline.service';
 import {
   Client, ClientDetail, CostKind, Equipment, EquipmentDetail, EquipmentStatus, EquipmentType, MonthSummary,
   EvidenceStage, Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderEvidence, WorkOrderKind,
-  WorkOrderStatus, PublicReport,
+  WorkOrderStatus, PublicReport, CostPreset,
 } from './models';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -117,6 +117,20 @@ export class ApiService {
   }
   rateReport(token: string, data: { score: number; comment?: string }) {
     return this.http.post<{ score: number; comment: string | null; ratedAt: string }>(`${this.base}/public/reports/${encodeURIComponent(token)}/rating`, data);
+  }
+
+  // Precios frecuentes del técnico
+  costPresets() {
+    return this.http.get<CostPreset[]>(`${this.base}/cost-presets`);
+  }
+  createCostPreset(data: Omit<CostPreset, 'id'> & { id?: string }) {
+    return this.http.post<CostPreset>(`${this.base}/cost-presets`, { ...data, id: data.id ?? newId() });
+  }
+  updateCostPreset(id: string, data: Partial<Omit<CostPreset, 'id'>>) {
+    return this.http.patch<CostPreset>(`${this.base}/cost-presets/${id}`, data);
+  }
+  deleteCostPreset(id: string) {
+    return this.http.delete<{ deleted: boolean }>(`${this.base}/cost-presets/${id}`);
   }
 
   // Clientes

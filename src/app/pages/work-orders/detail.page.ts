@@ -6,7 +6,7 @@ import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { BiPipe, CopPipe, FechaPipe, newId, whatsappLink } from '../../core/format';
 import { COST_KIND, EQUIPMENT_STATUS, WORK_ORDER_KIND, WORK_ORDER_STATUS, entries } from '../../core/labels';
-import { ChecklistItemDef, CostKind, WorkOrderDetail, WorkOrderEvidence } from '../../core/models';
+import { ChecklistItemDef, CostKind, CostPreset, WorkOrderDetail, WorkOrderEvidence } from '../../core/models';
 import { EvidencePhotosComponent } from '../../shared/evidence-photos.component';
 import { OfflineService } from '../../core/offline/offline.service';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
@@ -95,6 +95,32 @@ export class WorkOrderDetailPage implements OnInit {
     unitCost: [null as number | null, [Validators.required, Validators.min(0)]],
   });
   private costId = newId();
+  readonly presets = signal<CostPreset[]>([]);
+  readonly presetId = signal('');
+  readonly savePreset = signal(false);
+  readonly presetGroups = computed(() =>
+    this.costKinds
+      .map(([kind]) => ({ kind, items: this.presets().filter((p) => p.kind === kind) }))
+      .filter((g) => g.items.length),
+  );
+
+  /** Abre el formulario de costo con los precios del técnico (también sin señal: quedan guardados). */
+  openCost() {
+    this.addingCost.set(true);
+    this.presetId.set('');
+    this.savePreset.set(false);
+    this.api.costPresets().subscribe({ next: (list) => this.presets.set(list), error: () => undefined });
+  }
+
+  applyPreset(id: string) {
+    this.presetId.set(id);
+    const p = this.presets().find((x) => x.id === id);
+    if (!p) {
+      this.costForm.patchValue({ description: '', quantity: 1, unitCost: null });
+      return;
+    }
+    this.costForm.patchValue({ kind: p.kind, description: p.description, quantity: p.quantity, unitCost: p.unitCost });
+  }
 
   constructor() {
     // Cuando se envían cambios guardados sin señal, se vuelve a leer la orden del servidor.
@@ -158,7 +184,13 @@ export class WorkOrderDetailPage implements OnInit {
           unitCost: Number(v.unitCost),
         }),
       );
+      if (this.savePreset() && !this.presetId()) {
+        // Lo guarda para la próxima; si falla (p. ej. sin señal), el costo ya quedó.
+        this.api.createCostPreset({ kind: v.kind ?? 'OTHER', description: (v.description ?? '').trim(), quantity: Number(v.quantity), unitCost: Number(v.unitCost) })
+          .subscribe({ error: () => undefined });
+      }
       this.costId = newId();
+      this.presetId.set('');
       this.costForm.reset({ kind: v.kind, description: '', quantity: 1, unitCost: null });
       this.addingCost.set(false);
       this.load();

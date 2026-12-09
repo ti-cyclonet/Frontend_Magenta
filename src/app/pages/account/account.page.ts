@@ -65,6 +65,18 @@ import { OfflineService } from '../../core/offline/offline.service';
         <button type="submit" class="mg-btn" [disabled]="busy()">{{ busy() ? 'Guardando…' : 'Guardar' }}</button>
       </form>
 
+      <div class="mg-section"><h2>Mi trabajo</h2></div>
+      <ul class="mg-list">
+        <li>
+          <a class="mg-item" routerLink="/cuenta/precios">
+            <span class="mg-item-icon"><i class="bi bi-tags" aria-hidden="true"></i></span>
+            <span class="mg-item-body"><span class="mg-item-title">Mis precios</span>
+              <span class="mg-item-sub">Visitas, repuestos y desplazamientos que usa a menudo</span></span>
+            <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
+          </a>
+        </li>
+      </ul>
+
       <div class="mg-section"><h2>Comisión de Magenta</h2></div>
       <ul class="mg-list">
         <li>
