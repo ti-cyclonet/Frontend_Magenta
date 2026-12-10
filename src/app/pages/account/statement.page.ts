@@ -10,7 +10,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
 
 /**
  * Estado de cuenta de la comisión de Magenta: lo acumulado se factura en el
- * corte (≈5 días antes del día 1) si supera el mínimo; la factura se paga en
+ * corte (≈5 días antes del día 1) si llega al mínimo, por cualquier monto; se paga en
  * FactoNet.
  */
 @Component({
@@ -35,10 +35,11 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
 
         <div class="mg-card" style="margin-top:.75rem">
           @if (s.accruedTotal >= s.billingThreshold) {
-            <p>En el próximo corte le facturaremos <strong>{{ s.accruedTotal | cop }}</strong>. La factura se paga en FactoNet.</p>
+            <p>Ya llegó al mínimo de {{ s.billingThreshold | cop }}: en el corte del {{ s.nextCutoff | fecha }} le facturaremos todo lo acumulado,
+              <strong>{{ s.accruedTotal | cop }}</strong>. La factura se paga en FactoNet.</p>
           } @else {
-            <p>Lleva <strong>{{ s.accruedTotal | cop }}</strong>. Se factura cuando el acumulado pase de {{ s.billingThreshold | cop }};
-              mientras tanto, sigue acumulando.</p>
+            <p>Lleva <strong>{{ s.accruedTotal | cop }}</strong>. En el corte del {{ s.nextCutoff | fecha }} se factura todo lo acumulado
+              si llega a {{ s.billingThreshold | cop }} o más, sin importar cuánto lo supere. Si no llega, sigue acumulando para el mes siguiente.</p>
           }
           @if (s.invoicedTotal > 0) {
             <div class="mg-alert mg-alert-warn" style="margin:0"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
