@@ -110,12 +110,20 @@
           <mg-signature-pad />
         </div>
 
-        <div class="mg-field">
-          <label for="charged">Valor cobrado al cliente (COP)</label>
-          <input id="charged" name="charged" class="mg-input mg-num" type="number" inputmode="numeric" min="0" step="1"
-                 [(ngModel)]="chargedAmount" placeholder="0" />
-          <span class="mg-hint">Si no le cobró, escriba 0. Sobre este valor se calcula la comisión de Magenta.</span>
-        </div>
+        @if (shotraPrice() !== null) {
+          <div class="mg-field">
+            <span class="mg-label">Valor acordado en Shotra</span>
+            <p class="mg-num" style="margin:0;font-size:1.15rem"><strong>{{ shotraPrice() | cop }}</strong></p>
+            <span class="mg-hint">Es el precio del contrato {{ wo.shotraContractCode }}. Al terminar, Shotra le avisa al cliente para que confirme el pago.</span>
+          </div>
+        } @else {
+          <div class="mg-field">
+            <label for="charged">Valor cobrado al cliente (COP)</label>
+            <input id="charged" name="charged" class="mg-input mg-num" type="number" inputmode="numeric" min="0" step="1"
+                   [(ngModel)]="chargedAmount" placeholder="0" />
+            <span class="mg-hint">Si no le cobró, escriba 0. Sobre este valor se calcula la comisión de Magenta.</span>
+          </div>
+        }
 
         <mg-error [message]="error()" />
         <button type="submit" class="mg-btn mg-btn-block" [disabled]="busy()"><i class="bi bi-check-lg" aria-hidden="true"></i>Terminar orden</button>
