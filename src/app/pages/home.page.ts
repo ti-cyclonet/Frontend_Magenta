@@ -1,7 +1,8 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, effect, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
+import { RefreshService } from '../core/refresh.service';
 import { errorMessage } from '../core/errors';
 import { BiPipe, CopPipe, FechaPipe, currentPeriod, todayBounds } from '../core/format';
 import { EQUIPMENT_STATUS, WORK_ORDER_STATUS } from '../core/labels';
@@ -97,6 +98,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
   `,
 })
 export class HomePage implements OnInit {
+  private refresh = inject(RefreshService);
   private api = inject(ApiService);
   private profile = inject(ProfileStore);
 
@@ -126,7 +128,22 @@ export class HomePage implements OnInit {
     return name ? `${hello}, ${name}` : hello;
   });
 
+  constructor() {
+    // Las órdenes nuevas (p. ej. de Shotra) aparecen sin recargar la página.
+    let first = true;
+    effect(() => {
+      this.refresh.tick();
+      if (first) return void (first = false);
+      untracked(() => this.load(true));
+    });
+  }
+
   ngOnInit() {
+    this.load();
+  }
+
+  /** `silent`: refresco de fondo, sin borrar lo que se ve si falla. */
+  private load(silent = false) {
     const { from, to } = todayBounds();
     // Fin del día dentro de 7 días: la misma URL todo el día, así sirve lo guardado sin señal.
     const in7 = new Date(new Date(to).getTime() + 7 * 86_400_000).toISOString();
@@ -146,6 +163,7 @@ export class HomePage implements OnInit {
         this.loading.set(false);
       },
       error: (err) => {
+        if (silent) return;
         this.error.set(errorMessage(err, 'No pudimos cargar su resumen.'));
         this.loading.set(false);
       },
