@@ -1,6 +1,7 @@
-import { Component, Input, OnInit, inject, signal } from '@angular/core';
+import { Component, Input, OnInit, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
+import { RefreshService } from '../../core/refresh.service';
 import { errorMessage } from '../../core/errors';
 import { FechaPipe } from '../../core/format';
 import { WORK_ORDER_KIND, WORK_ORDER_STATUS, entries } from '../../core/labels';
@@ -60,6 +61,7 @@ const PAGE = 30;
   `,
 })
 export class WorkOrdersPage implements OnInit {
+  private refresh = inject(RefreshService);
   private api = inject(ApiService);
   private router = inject(Router);
 
@@ -74,6 +76,16 @@ export class WorkOrdersPage implements OnInit {
   readonly more = signal(false);
   readonly error = signal<string | null>(null);
 
+  constructor() {
+    // Las órdenes nuevas (p. ej. de Shotra) aparecen solas, si no se pidió "Ver más".
+    let first = true;
+    effect(() => {
+      this.refresh.tick();
+      if (first) return void (first = false);
+      untracked(() => this.items().length <= PAGE && !this.loading() && this.load(true, true));
+    });
+  }
+
   ngOnInit() {
     if (this.estado && this.estado in WORK_ORDER_STATUS) this.filter.set(this.estado as WorkOrderStatus);
     this.load(true);
@@ -85,9 +97,9 @@ export class WorkOrdersPage implements OnInit {
     this.load(true);
   }
 
-  load(reset: boolean) {
-    this.loading.set(true);
-    this.error.set(null);
+  load(reset: boolean, silent = false) {
+    if (!silent) this.loading.set(true);
+    if (!silent) this.error.set(null);
     const skip = reset ? 0 : this.items().length;
     this.api.workOrders({ status: this.filter() ?? undefined, take: PAGE, skip }).subscribe({
       next: (list) => {
@@ -96,8 +108,9 @@ export class WorkOrdersPage implements OnInit {
         this.loading.set(false);
       },
       error: (err) => {
-        this.error.set(errorMessage(err, 'No pudimos cargar las órdenes.'));
         this.loading.set(false);
+        if (silent) return;
+        this.error.set(errorMessage(err, 'No pudimos cargar las órdenes.'));
       },
     });
   }

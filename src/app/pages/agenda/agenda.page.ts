@@ -5,6 +5,7 @@ import { errorMessage } from '../../core/errors';
 import { FechaPipe } from '../../core/format';
 import { WORK_ORDER_STATUS } from '../../core/labels';
 import { WorkOrder } from '../../core/models';
+import { RefreshService } from '../../core/refresh.service';
 import { BadgeComponent, ErrorComponent } from '../../shared/ui';
 import {
   DayKey, addDays, addMonths, dateTimeInput, dayNumber, dayOf, labelDay, labelHour, labelMonth, labelShortDay, labelWeek,
@@ -148,6 +149,7 @@ export class AgendaPage implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private router = inject(Router);
   private zone = inject(NgZone);
+  private refresh = inject(RefreshService);
 
   @Input() set vista(v: string | undefined) {
     if (v === 'dia' || v === 'semana' || v === 'mes') this.mode.set(v);
@@ -222,6 +224,16 @@ export class AgendaPage implements OnInit, OnDestroy {
       const days = this.days();
       untracked(() => void this.load(days[0], addDays(days[days.length - 1], 1)));
     });
+    // Las órdenes nuevas (p. ej. de Shotra) aparecen sin recargar la página.
+    let first = true;
+    effect(() => {
+      this.refresh.tick();
+      if (first) return void (first = false);
+      untracked(() => {
+        const days = this.days();
+        void this.load(days[0], addDays(days[days.length - 1], 1), true);
+      });
+    });
   }
 
   ngOnInit() {
@@ -251,15 +263,17 @@ export class AgendaPage implements OnInit, OnDestroy {
     return this.media?.matches ? 'dia' : 'semana';
   }
 
-  private async load(from: DayKey, to: DayKey) {
-    this.loading.set(true);
-    this.error.set(null);
+  /** `silent`: refresco de fondo, sin indicador y sin borrar lo que se ve si falla. */
+  private async load(from: DayKey, to: DayKey, silent = false) {
+    if (!silent) this.loading.set(true);
+    if (!silent) this.error.set(null);
     this.api.workOrders({ from: startIso(from), to: startIso(to), take: 200 }).subscribe({
       next: (list) => {
         this.items.set(list);
         this.loading.set(false);
       },
       error: (err) => {
+        if (silent) return;
         this.items.set([]);
         this.error.set(errorMessage(err, 'No pudimos cargar la agenda.'));
         this.loading.set(false);
