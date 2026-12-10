@@ -17,6 +17,16 @@
           <span class="mg-badge mg-badge-azul"><i class="bi bi-link-45deg" aria-hidden="true"></i>Shotra {{ wo.shotraContractCode }}</span>
         }
       </div>
+      @if (wo.source === 'SHOTRA') {
+        <p class="mg-small mg-muted" style="margin:0 0 .5rem">
+          @if (wo.status === 'COMPLETED') {
+            @if (wo.shotraDeliveredAt) { <i class="bi bi-check-circle" aria-hidden="true"></i> Shotra ya le avisó al cliente para que confirme el pago. }
+            @else { <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Avisando a Shotra que terminó… se reintenta solo. }
+          } @else {
+            Trabajo conseguido en Shotra@if (wo.shotraAgreedPrice != null) {<span> por {{ wo.shotraAgreedPrice | cop }}</span>}. Al terminarlo aquí, queda entregado en Shotra.
+          }
+        </p>
+      }
       <h2>{{ wo.title }}</h2>
       <p class="mg-muted">{{ kind[wo.kind] }}</p>
       @if (wo.description) { <p style="white-space:pre-line">{{ wo.description }}</p> }
