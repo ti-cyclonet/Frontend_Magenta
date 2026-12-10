@@ -52,6 +52,11 @@ export class CompleteWorkOrderPage implements OnInit {
   nextMaintenance = '';
 
   readonly items = computed<ChecklistItemDef[]>(() => this.wo()?.equipment?.type?.checklist ?? []);
+  /** OT de Shotra: el valor es el acordado allá y no se escribe. */
+  readonly shotraPrice = computed(() => {
+    const wo = this.wo();
+    return wo?.source === 'SHOTRA' && wo.shotraAgreedPrice != null ? wo.shotraAgreedPrice : null;
+  });
 
   async ngOnInit() {
     try {
@@ -61,6 +66,7 @@ export class CompleteWorkOrderPage implements OnInit {
         return;
       }
       this.wo.set(wo);
+      if (wo.source === 'SHOTRA' && wo.shotraAgreedPrice != null) this.chargedAmount = wo.shotraAgreedPrice;
       this.evidence.set(wo.evidence ?? []);
       this.answers = { ...(wo.checklist ?? {}) };
       this.findings = wo.findings ?? '';

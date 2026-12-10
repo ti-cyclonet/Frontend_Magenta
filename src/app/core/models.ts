@@ -145,6 +145,10 @@ export interface WorkOrder {
   signatureUrl: string | null;
   chargedAmount: number | null;
   currency: string;
+  /** OT de Shotra: precio acordado allá (es el valor cobrado) y si Shotra ya recibió la entrega. */
+  shotraAgreedPrice?: number | null;
+  shotraDeliveredAt?: string | null;
+  shotraSyncError?: string | null;
   /** Enlace del informe para el cliente (vence a los 90 días). */
   reportToken?: string | null;
   reportTokenExpiresAt?: string | null;
