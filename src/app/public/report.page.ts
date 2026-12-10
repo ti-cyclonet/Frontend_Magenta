@@ -25,7 +25,12 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
     <div class="mg-page mg-report">
       <header class="mg-report-head">
         <mg-logo [height]="44" />
-        <span class="mg-small mg-muted">Informe del trabajo</span>
+        @if (report()) {
+          <button type="button" class="mg-btn mg-btn-sm mg-no-print" (click)="print()">
+            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Descargar PDF</button>
+        } @else {
+          <span class="mg-small mg-muted">Informe del trabajo</span>
+        }
       </header>
 
       @if (loading()) {
@@ -40,6 +45,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
       }
       @if (report(); as r) {
         <div class="mg-card">
+          <p class="mg-report-kicker">Informe del trabajo</p>
           <p class="mg-small mg-muted mg-num" style="margin:0">{{ r.code }} · {{ kind(r) }}</p>
           <h1 class="mg-report-title">{{ r.title }}</h1>
           <dl class="mg-dl">
@@ -155,7 +161,8 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
         <p class="mg-small mg-muted mg-no-print" style="margin-top:.5rem">Para el PDF, elija <strong>Guardar como PDF</strong> en la ventana de impresión.</p>
 
         <p class="mg-small mg-muted mg-report-foot">
-          Informe hecho con Magenta · CycloNet. Este enlace funciona hasta el {{ r.expiresAt | fecha }}.
+          Informe hecho con Magenta, la app de mantenimiento de CycloNet · magenta.cyclonet.com.co<br />
+          Este enlace funciona hasta el {{ r.expiresAt | fecha }}.
         </p>
       }
       }
@@ -190,22 +197,19 @@ export class PublicReportPage implements OnInit, OnDestroy {
 
   readonly whatsapp = computed(() => whatsappLink(this.report()?.technician.phone));
 
-  /** El tema oscuro no se imprime: el PDF siempre sale claro. */
-  private beforePrint = () => {
-    this.darkBeforePrint = document.documentElement.getAttribute('data-theme');
-    document.documentElement.removeAttribute('data-theme');
-  };
-  private afterPrint = () => {
-    if (this.darkBeforePrint) document.documentElement.setAttribute('data-theme', this.darkBeforePrint);
-  };
-  private darkBeforePrint: string | null = null;
+  /**
+   * El informe es un documento para el cliente: siempre en tema claro (en
+   * pantalla y en el PDF), sin importar el tema que el técnico eligió en este
+   * equipo. Al salir se le devuelve el suyo.
+   */
+  private themeBefore: string | null = null;
 
   async ngOnInit() {
     // Enlace privado: que no lo indexen ni viaje en el Referer.
     this.meta.updateTag({ name: 'robots', content: 'noindex, nofollow' });
     this.meta.updateTag({ name: 'referrer', content: 'no-referrer' });
-    addEventListener('beforeprint', this.beforePrint);
-    addEventListener('afterprint', this.afterPrint);
+    this.themeBefore = document.documentElement.getAttribute('data-theme');
+    document.documentElement.removeAttribute('data-theme');
     try {
       this.report.set(await firstValueFrom(this.api.publicReport(this.token)));
     } catch (err) {
@@ -221,8 +225,7 @@ export class PublicReportPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    removeEventListener('beforeprint', this.beforePrint);
-    removeEventListener('afterprint', this.afterPrint);
+    if (this.themeBefore) document.documentElement.setAttribute('data-theme', this.themeBefore);
     this.meta.removeTag('name="robots"');
     this.meta.removeTag('name="referrer"');
   }
