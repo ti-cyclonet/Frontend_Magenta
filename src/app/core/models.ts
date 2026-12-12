@@ -168,6 +168,8 @@ export interface WorkOrderEvidence {
   id: string;
   stage: EvidenceStage;
   url: string;
+  /** El técnico la llevó a su portafolio de Shotra. */
+  shotraPortfolioAt?: string | null;
   checklistKey: string | null;
   caption: string | null;
   takenAt: string | null;
