@@ -99,7 +99,8 @@
         @if (wo.recommendations) { <h3>Recomendaciones</h3><p style="white-space:pre-line">{{ wo.recommendations }}</p> }
         @for (item of photoItems(); track item.key) {
           <h3>{{ item.label }}</h3>
-          <mg-evidence-photos [workOrderId]="wo.id" [items]="wo.evidence" [checklistKey]="item.key" />
+          <mg-evidence-photos [workOrderId]="wo.id" [items]="wo.evidence" [checklistKey]="item.key"
+                              [shotraShare]="true" (itemsChange)="setEvidence($event)" />
         }
         @if (wo.signedByName || wo.signatureUrl) {
           <h3>Recibió</h3>
@@ -158,7 +159,10 @@
       @if (isOpen()) {
         <p class="mg-small mg-muted" style="margin:0">Tome fotos de antes, durante y después del trabajo. El cliente las verá en el informe.</p>
       }
-      <mg-evidence-photos [workOrderId]="wo.id" [items]="wo.evidence" (itemsChange)="setEvidence($event)"
+      @if (wo.status === 'COMPLETED') {
+        <p class="mg-small mg-muted" style="margin:0">Toque <i class="bi bi-send" aria-hidden="true"></i> en una foto para llevarla a su portafolio de Shotra. Es público: elija fotos del trabajo, sin personas ni datos del cliente.</p>
+      }
+      <mg-evidence-photos [workOrderId]="wo.id" [items]="wo.evidence" (itemsChange)="setEvidence($event)" [shotraShare]="wo.status === 'COMPLETED'"
                           [editable]="isOpen()" [defaultStage]="wo.status === 'SCHEDULED' ? 'BEFORE' : 'DURING'" />
     }
 
