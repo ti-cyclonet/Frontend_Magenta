@@ -350,6 +350,15 @@ button.mg-item:hover { border-color: var(--mg-azul); }
 .mg-photo-add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .mg-photo-add:focus-within { outline: 3px solid var(--mg-azul-ui); outline-offset: 2px; }
 .mg-photo-item { display: grid; gap: .25rem; }
+.mg-photo-share {
+  position: absolute; right: .25rem; bottom: .25rem; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; border-radius: 999px; background: transparent; color: var(--mg-azul-ui); cursor: pointer;
+}
+.mg-photo-share i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 999px; background: var(--mg-fondo); }
+.mg-photo-tag {
+  position: absolute; right: .35rem; bottom: .35rem; padding: .1rem .45rem; border-radius: 999px;
+  font-size: .72rem; font-weight: 700; color: var(--mg-ok); background: var(--mg-fondo);
+}
 
 /* ─── Firma del cliente ─────────────────────────────────────────────────────── */
 .mg-sign { position: relative; height: 180px; border: 2px dashed var(--mg-borde); border-radius: 12px; background: var(--mg-papel); overflow: hidden; }

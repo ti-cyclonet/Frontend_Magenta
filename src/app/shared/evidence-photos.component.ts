@@ -44,6 +44,22 @@ const STAGE_ORDER: EvidenceStage[] = ['BEFORE', 'DURING', 'AFTER', 'DOCUMENT'];
             <img [src]="thumb(e.url)" alt="" loading="lazy" />
           </a>
           @if (!checklistKey) { <figcaption>{{ label(e) }}</figcaption> }
+          @if (shotraShare && !e.url.startsWith('local:')) {
+            @if (e.shotraPortfolioAt) {
+              <span class="mg-photo-tag"><i class="bi bi-check2" aria-hidden="true"></i> En Shotra</span>
+            } @else if (sharing() === e.id) {
+              <div class="mg-photo-over">
+                <span>¿Llevarla a Shotra? Será pública.</span>
+                <span class="mg-photo-btns">
+                  <button type="button" class="mg-btn mg-btn-sm" [disabled]="busyId() === e.id" (click)="share(e)">{{ busyId() === e.id ? 'Llevando…' : 'Llevar' }}</button>
+                  <button type="button" class="mg-btn mg-btn-sm mg-btn-sec" (click)="sharing.set(null)">No</button>
+                </span>
+              </div>
+            } @else {
+              <button type="button" class="mg-photo-share" aria-label="Llevar esta foto a mi portafolio de Shotra" (click)="sharing.set(e.id)">
+                <i class="bi bi-send" aria-hidden="true"></i></button>
+            }
+          }
           @if (editable) {
             @if (confirming() === e.id) {
               <div class="mg-photo-over">
@@ -98,6 +114,8 @@ export class EvidencePhotosComponent implements OnDestroy {
     this.all.set(v ?? []);
   }
   @Input() editable = false;
+  /** Orden terminada: cada foto se puede llevar al portafolio de Shotra. */
+  @Input() shotraShare = false;
   /** Ítem "photo" del checklist; sin él, fotos generales. */
   @Input() checklistKey: string | null = null;
   @Input() set defaultStage(v: EvidenceStage) {
@@ -112,6 +130,7 @@ export class EvidencePhotosComponent implements OnDestroy {
   readonly pending = signal<Pending[]>([]);
   readonly confirming = signal<string | null>(null);
   readonly busyId = signal<string | null>(null);
+  readonly sharing = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   private uploading = false;
 
@@ -176,6 +195,20 @@ export class EvidencePhotosComponent implements OnDestroy {
     } finally {
       this.busyId.set(null);
       this.confirming.set(null);
+    }
+  }
+
+  async share(e: WorkOrderEvidence) {
+    this.busyId.set(e.id);
+    this.notice.set(null);
+    try {
+      const res = await firstValueFrom(this.api.shareToShotra(this.workOrderId, e.id));
+      this.emit(this.all().map((x) => (x.id === e.id ? { ...x, shotraPortfolioAt: res.shotraPortfolioAt } : x)));
+    } catch (err) {
+      this.notice.set(errorMessage(err, 'No se pudo llevar la foto a Shotra.'));
+    } finally {
+      this.busyId.set(null);
+      this.sharing.set(null);
     }
   }
 

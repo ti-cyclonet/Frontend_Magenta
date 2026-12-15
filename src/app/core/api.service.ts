@@ -322,6 +322,10 @@ export class ApiService {
       })(),
     );
   }
+  /** Lleva una foto de la orden terminada al portafolio de Shotra (necesita señal). */
+  shareToShotra(id: string, evidenceId: string) {
+    return this.http.post<{ shotraPortfolioAt: string }>(`${this.base}/work-orders/${id}/evidence/${evidenceId}/shotra-portfolio`, {});
+  }
   setSignature(id: string, png: Blob) {
     const blobKey = `sig-${id}`;
     return this.offline.mutate<{ signatureUrl: string }>(
