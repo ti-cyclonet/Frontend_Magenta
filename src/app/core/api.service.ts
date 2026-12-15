@@ -7,7 +7,7 @@ import { OfflineService } from './offline/offline.service';
 import {
   Client, ClientDetail, CostKind, Equipment, EquipmentDetail, EquipmentStatus, EquipmentType, MonthSummary,
   EvidenceStage, Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderEvidence, WorkOrderKind,
-  WorkOrderStatus, PublicReport, CostPreset,
+  WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan,
 } from './models';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -117,6 +117,14 @@ export class ApiService {
   }
   rateReport(token: string, data: { score: number; comment?: string }) {
     return this.http.post<{ score: number; comment: string | null; ratedAt: string }>(`${this.base}/public/reports/${encodeURIComponent(token)}/rating`, data);
+  }
+
+  // Mantenimiento recurrente del equipo
+  savePlan(equipmentId: string, data: Omit<MaintenancePlan, 'id' | 'equipmentId' | 'title' | 'durationMinutes'> & { title?: string; durationMinutes?: number }) {
+    return this.http.put<MaintenancePlan>(`${this.base}/equipment/${equipmentId}/plan`, data);
+  }
+  deletePlan(equipmentId: string) {
+    return this.http.delete<{ deleted: boolean }>(`${this.base}/equipment/${equipmentId}/plan`);
   }
 
   // Precios frecuentes del técnico

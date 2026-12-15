@@ -16,6 +16,9 @@
         @if (wo.source === 'SHOTRA') {
           <span class="mg-badge mg-badge-azul"><i class="bi bi-link-45deg" aria-hidden="true"></i>Shotra {{ wo.shotraContractCode }}</span>
         }
+        @if (wo.maintenancePlanId) {
+          <span class="mg-badge mg-badge-azul"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Recurrente</span>
+        }
       </div>
       @if (wo.source === 'SHOTRA') {
         <p class="mg-small mg-muted" style="margin:0 0 .5rem">

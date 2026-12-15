@@ -7,12 +7,13 @@ import { BiPipe, FechaPipe } from '../../core/format';
 import { EQUIPMENT_STATUS, WORK_ORDER_KIND, WORK_ORDER_STATUS } from '../../core/labels';
 import { EquipmentDetail } from '../../core/models';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
+import { MaintenancePlanComponent } from '../../shared/maintenance-plan.component';
 
 /** Hoja de vida del equipo: datos, campos de su tipo y la historia de trabajos. */
 @Component({
   selector: 'mg-equipment-detail',
   standalone: true,
-  imports: [RouterLink, BiPipe, FechaPipe, BadgeComponent, ErrorComponent, LoadingComponent],
+  imports: [RouterLink, BiPipe, FechaPipe, BadgeComponent, ErrorComponent, LoadingComponent, MaintenancePlanComponent],
   template: `
     <div class="mg-page">
       <div class="mg-page-head">
@@ -49,6 +50,11 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
         @if (!e.archivedAt) {
           <a class="mg-btn mg-btn-block" routerLink="/ordenes/nueva" [queryParams]="{ cliente: e.client.id, equipo: e.id }">
             <i class="bi bi-clipboard-plus" aria-hidden="true"></i>Nueva orden para este equipo</a>
+        }
+
+        @if (!e.archivedAt) {
+          <mg-maintenance-plan [equipmentId]="e.id" [equipmentName]="e.name" [plan]="e.maintenancePlan"
+                               [suggestedDate]="e.nextMaintenanceAt" (changed)="ngOnInit()" />
         }
 
         <div class="mg-section"><h2>Historia de trabajos</h2></div>
