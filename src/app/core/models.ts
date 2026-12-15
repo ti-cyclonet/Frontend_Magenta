@@ -84,9 +84,23 @@ export interface Equipment {
   type?: { id: string; name: string; icon: string | null };
 }
 
+/** Mantenimiento recurrente de un equipo: crea solo las OT preventivas. */
+export interface MaintenancePlan {
+  id: string;
+  equipmentId: string;
+  every: number;
+  unit: 'WEEKS' | 'MONTHS';
+  nextDueAt: string;
+  durationMinutes: number | null;
+  leadDays: number;
+  title: string | null;
+  active: boolean;
+}
+
 export interface EquipmentDetail extends Equipment {
   client: Client;
   type: EquipmentType;
+  maintenancePlan?: MaintenancePlan | null;
   workOrders: Pick<
     WorkOrder,
     'id' | 'code' | 'kind' | 'status' | 'title' | 'findings' | 'scheduledAt' | 'completedAt' | 'chargedAmount'
@@ -145,6 +159,8 @@ export interface WorkOrder {
   signatureUrl: string | null;
   chargedAmount: number | null;
   currency: string;
+  /** Creada por un mantenimiento recurrente. */
+  maintenancePlanId?: string | null;
   /** OT de Shotra: precio acordado allá (es el valor cobrado) y si Shotra ya recibió la entrega. */
   shotraAgreedPrice?: number | null;
   shotraDeliveredAt?: string | null;
