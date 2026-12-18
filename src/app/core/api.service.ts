@@ -7,7 +7,7 @@ import { OfflineService } from './offline/offline.service';
 import {
   Client, ClientDetail, CostKind, Equipment, EquipmentDetail, EquipmentStatus, EquipmentType, MonthSummary,
   EvidenceStage, Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderEvidence, WorkOrderKind,
-  WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan, Indicators,
+  WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan, Indicators, PlanVisit,
 } from './models';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -121,6 +121,11 @@ export class ApiService {
 
   indicators(months = 6) {
     return this.http.get<Indicators>(`${this.base}/indicators`, { params: params({ months }) });
+  }
+
+  /** Visitas futuras de los mantenimientos recurrentes en [from, to). */
+  planVisits(from: string, to: string) {
+    return this.http.get<PlanVisit[]>(`${this.base}/maintenance-plans/visits`, { params: params({ from, to }) });
   }
 
   // Mantenimiento recurrente del equipo
