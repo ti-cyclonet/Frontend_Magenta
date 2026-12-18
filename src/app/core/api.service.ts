@@ -7,7 +7,7 @@ import { OfflineService } from './offline/offline.service';
 import {
   Client, ClientDetail, CostKind, Equipment, EquipmentDetail, EquipmentStatus, EquipmentType, MonthSummary,
   EvidenceStage, Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderEvidence, WorkOrderKind,
-  WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan,
+  WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan, Indicators,
 } from './models';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -117,6 +117,10 @@ export class ApiService {
   }
   rateReport(token: string, data: { score: number; comment?: string }) {
     return this.http.post<{ score: number; comment: string | null; ratedAt: string }>(`${this.base}/public/reports/${encodeURIComponent(token)}/rating`, data);
+  }
+
+  indicators(months = 6) {
+    return this.http.get<Indicators>(`${this.base}/indicators`, { params: params({ months }) });
   }
 
   // Mantenimiento recurrente del equipo

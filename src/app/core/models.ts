@@ -273,3 +273,16 @@ export interface PublicReport {
   canRate: boolean;
   expiresAt: string;
 }
+
+/** Indicadores del técnico (GET /indicators). */
+export interface Indicators {
+  months: { period: string; completed: number; revenue: number; costs: number; commission: number; profit: number }[];
+  totals: { completed: number; revenue: number; profit: number };
+  onTime: { scheduled: number; onTime: number; rate: number | null };
+  responseHours: { measured: number; median: number | null };
+  repeatFailures: { equipmentId: string; name: string; clientName: string; count: number; lastAt: string }[];
+  topClients: { clientId: string; name: string; orders: number; revenue: number; profit: number }[];
+  open: number;
+  overdue: number;
+  rating: { average: number | null; count: number };
+}
