@@ -152,8 +152,23 @@ export class ApiService {
   client(id: string) {
     return this.http.get<ClientDetail>(`${this.base}/clients/${id}`);
   }
+  /** Alta de cliente: con señal se envía; sin ella queda en la cola y en las listas guardadas. */
   createClient(data: ClientInput) {
-    return this.http.post<Client>(`${this.base}/clients`, data);
+    const input = { ...data, id: data.id ?? newId() };
+    return this.offline.mutate<Client>(
+      { kind: 'create', label: `Nuevo cliente: ${input.name}`, workOrderId: input.id, method: 'POST', url: `${this.base}/clients`, body: input },
+      async () => {
+        const client: Client = {
+          documentId: null, phone: null, email: null, address: null, city: null, notes: null, latitude: null, longitude: null,
+          ...input, id: input.id, archivedAt: null, createdAt: new Date().toISOString(), _count: { equipment: 0, workOrders: 0 },
+        } as Client;
+        await this.offline.writeCache(`${this.base}/clients/${client.id}`, { ...client, equipment: [], workOrders: [] } satisfies ClientDetail);
+        await this.offline.addToLists<Client>('/clients', client, (q) => !q.get('q'), (l) => [...l, client].sort((a, b) => a.name.localeCompare(b.name)));
+        return client;
+      },
+      undefined,
+      { afterQueue: true },
+    );
   }
   updateClient(id: string, data: Partial<ClientInput> & { archived?: boolean }) {
     return this.http.patch<Client>(`${this.base}/clients/${id}`, data);
@@ -172,8 +187,33 @@ export class ApiService {
   equipment(id: string) {
     return this.http.get<EquipmentDetail>(`${this.base}/equipment/${id}`);
   }
+  /** Alta de equipo: con señal se envía; sin ella queda en la cola (detrás de su cliente si también es nuevo). */
   createEquipment(data: EquipmentInput) {
-    return this.http.post<Equipment>(`${this.base}/equipment`, data);
+    const input = { ...data, id: data.id ?? newId() };
+    return this.offline.mutate<Equipment>(
+      { kind: 'create', label: `Nuevo equipo: ${input.name}`, workOrderId: input.id, method: 'POST', url: `${this.base}/equipment`, body: input },
+      async () => {
+        const types = (await this.offline.readCache<EquipmentType[]>(`${this.base}/equipment-types`)) ?? [];
+        const type = types.find((t) => t.id === input.typeId);
+        const client = await this.offline.readCache<ClientDetail>(`${this.base}/clients/${input.clientId}`);
+        const eq = {
+          brand: null, model: null, serial: null, location: null, attributes: {}, installedAt: null, lastMaintenanceAt: null, nextMaintenanceAt: null,
+          status: 'OPERATIVE', ...input, id: input.id, clientId: input.clientId!, typeId: input.typeId!, name: input.name!, archivedAt: null,
+        } as Equipment;
+        const listItem = { ...eq, client: client ? { id: client.id, name: client.name } : undefined, type: type ? { id: type.id, name: type.name, icon: type.icon ?? null } : undefined };
+        if (client && type) {
+          await this.offline.writeCache(`${this.base}/equipment/${eq.id}`, { ...eq, client, type, workOrders: [] } as unknown as EquipmentDetail);
+          await this.offline.updateCache<ClientDetail>(`${this.base}/clients/${client.id}`, (c) => ({ ...c, equipment: [...c.equipment, { ...eq, type }] }));
+        }
+        // La lista de equipos del cliente que usa el formulario de la orden, aunque no estuviera guardada.
+        await this.offline.updateCache<Equipment[]>(`${this.base}/equipment?clientId=${eq.clientId}&take=200`, (l) => [...l, listItem], []);
+        await this.offline.addToLists('/equipment', listItem, (q) => !q.get('q') && !q.get('status') && !q.get('dueBefore') && (!q.get('clientId') || q.get('clientId') === eq.clientId),
+          (l) => (l.some((x: any) => x.id === eq.id) ? l : [...l, listItem]));
+        return eq;
+      },
+      undefined,
+      { afterQueue: true },
+    );
   }
   updateEquipment(id: string, data: EquipmentInput & { archived?: boolean }) {
     return this.http.patch<Equipment>(`${this.base}/equipment/${id}`, data);
@@ -192,8 +232,60 @@ export class ApiService {
   workOrder(id: string) {
     return this.http.get<WorkOrderDetail>(`${this.base}/work-orders/${id}`);
   }
+  /**
+   * Alta de orden: con señal se envía; sin ella queda en la cola, con su
+   * detalle y en las listas y la agenda guardadas. El código (MGT-…) lo pone
+   * el servidor al enviarla.
+   */
   createWorkOrder(data: WorkOrderInput) {
-    return this.http.post<WorkOrder>(`${this.base}/work-orders`, data);
+    const input = { ...data, id: data.id ?? newId() };
+    return this.offline.mutate<WorkOrder>(
+      { kind: 'create', label: `Nueva orden: ${input.title}`, workOrderId: input.id, method: 'POST', url: `${this.base}/work-orders`, body: input },
+      async () => {
+        const client = (await this.offline.readCache<ClientDetail>(`${this.base}/clients/${input.clientId}`))
+          ?? ((await this.offline.readCache<Client[]>(`${this.base}/clients?take=200`)) ?? []).find((c) => c.id === input.clientId);
+        const eqDetail = input.equipmentId ? await this.offline.readCache<EquipmentDetail>(`${this.base}/equipment/${input.equipmentId}`) : undefined;
+        const eqList = input.equipmentId && !eqDetail
+          ? ((await this.offline.readCache<Equipment[]>(`${this.base}/equipment?clientId=${input.clientId}&take=200`)) ?? []).find((e) => e.id === input.equipmentId)
+          : undefined;
+        const types = (await this.offline.readCache<EquipmentType[]>(`${this.base}/equipment-types`)) ?? [];
+        const eqType = eqDetail?.type ?? types.find((t) => t.id === eqList?.typeId);
+        const now = new Date().toISOString();
+        const wo = {
+          id: input.id, code: 'Por enviar', clientId: input.clientId!, equipmentId: input.equipmentId ?? null, kind: input.kind ?? 'CORRECTIVE',
+          source: 'DIRECT', shotraContractCode: null, title: input.title!, description: input.description ?? null,
+          scheduledAt: input.scheduledAt ?? null, durationMinutes: input.durationMinutes ?? null, address: input.address ?? client?.address ?? null,
+          status: 'SCHEDULED', startedAt: null, completedAt: null, cancelledAt: null, cancelReason: null, checklist: {}, findings: null,
+          recommendations: null, signedByName: null, signatureUrl: null, chargedAmount: null, currency: 'COP', createdAt: now,
+        } as WorkOrder;
+        const summary = { ...wo, client: client ? { id: client.id, name: client.name, phone: client.phone } : undefined,
+          equipment: input.equipmentId ? { id: input.equipmentId, name: eqDetail?.name ?? eqList?.name ?? 'Equipo' } : null };
+        const equipment = eqDetail ?? (eqList && eqType ? { ...eqList, type: eqType } : null);
+        await this.offline.writeCache(`${this.base}/work-orders/${wo.id}`, {
+          ...wo, client: client ?? { id: wo.clientId, name: 'Cliente' }, equipment, costs: [], evidence: [], commissionCharge: null,
+          totals: { revenue: 0, costs: 0, commission: 0, profit: 0 },
+        } as unknown as WorkOrderDetail);
+        const at = wo.scheduledAt;
+        await this.offline.addToLists('/work-orders', summary, (q) => {
+          if (q.get('status') && q.get('status') !== 'SCHEDULED') return false;
+          if (q.get('clientId') && q.get('clientId') !== wo.clientId) return false;
+          if (q.get('equipmentId') && q.get('equipmentId') !== wo.equipmentId) return false;
+          if (q.get('from') || q.get('to')) return !!at && (!q.get('from') || at >= q.get('from')!) && (!q.get('to') || at < q.get('to')!);
+          return !q.get('skip') || q.get('skip') === '0';
+        }, (l, q) => {
+          if (l.some((x: any) => x.id === wo.id)) return l;
+          // La agenda va por fecha; las demás listas, la más nueva primero.
+          return q.get('from') || q.get('to')
+            ? [...l, summary].sort((a: any, b: any) => (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? ''))
+            : [summary, ...l];
+        });
+        await this.offline.updateCache<ClientDetail>(`${this.base}/clients/${wo.clientId}`, (c) => ({ ...c, workOrders: [wo, ...c.workOrders] }));
+        if (wo.equipmentId) await this.offline.updateCache<EquipmentDetail>(`${this.base}/equipment/${wo.equipmentId}`, (e) => ({ ...e, workOrders: [wo as any, ...e.workOrders] }));
+        return wo;
+      },
+      undefined,
+      { afterQueue: true },
+    );
   }
   // ── Cambios de la orden: funcionan sin conexión (OfflineService) ──
   updateWorkOrder(id: string, data: WorkOrderInput) {

@@ -6,7 +6,8 @@ import { OfflineService, isNetworkError } from './offline.service';
 
 /** Con señal débil, una lectura que no responde en este tiempo se toma de lo guardado. */
 const GET_TIMEOUT_MS = 15_000;
-const DETAIL = /\/work-orders\/([0-9a-f-]{36})$/i;
+/** Detalle de una orden, cliente o equipo: con cambios en cola se lee lo guardado. */
+const DETAIL = /\/(?:work-orders|clients|equipment)\/([0-9a-f-]{36})$/i;
 
 /**
  * Lecturas del backend de Magenta: cada respuesta se guarda en el teléfono y,
@@ -29,6 +30,12 @@ export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
       switchMap((body) => of(body === undefined ? null : new HttpResponse({ status: 200, body, url, statusText: 'OFFLINE' }))),
     );
 
+  // Agenda de un periodo nunca abierto con señal: lo que haya guardado en ese rango.
+  const agenda = (): Observable<HttpEvent<unknown> | null> =>
+    req.url === `${environment.apiUrl}/work-orders`
+      ? from(off.agendaFromCache(url)).pipe(switchMap((body) => of(body ? new HttpResponse({ status: 200, body, url, statusText: 'OFFLINE' }) : null)))
+      : of(null);
+
   const network = next(req).pipe(
     timeout({ first: GET_TIMEOUT_MS }),
     tap((ev) => {
@@ -41,7 +48,10 @@ export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
       if (!isNetworkError(err)) return throwError(() => err);
       off.markOffline();
       const fail = err instanceof HttpErrorResponse ? err : new HttpErrorResponse({ status: 0, url });
-      return cached().pipe(switchMap((res) => (res ? of(res) : throwError(() => fail))));
+      return cached().pipe(
+        switchMap((res) => (res ? of(res) : agenda())),
+        switchMap((res) => (res ? of(res) : throwError(() => fail))),
+      );
     }),
   );
 

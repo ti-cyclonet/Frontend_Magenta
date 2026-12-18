@@ -15,7 +15,7 @@ export interface OutboxItem {
   seq?: number;
   sub: string;
   workOrderId: string;
-  kind: 'status' | 'update' | 'complete' | 'signature' | 'evidence' | 'evidence-delete' | 'cost' | 'cost-delete';
+  kind: 'status' | 'update' | 'complete' | 'signature' | 'evidence' | 'evidence-delete' | 'cost' | 'cost-delete' | 'create';
   /** Qué es, para mostrárselo al técnico ("Foto", "Terminar la orden"...). */
   label: string;
   method: 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -176,6 +176,73 @@ export class OfflineService {
     return next;
   }
 
+  /** Lee lo guardado de una URL, lo cambia y lo vuelve a guardar (con `fallback` si no había nada). */
+  async updateCache<T>(url: string, change: (body: T) => T, fallback?: T): Promise<T | undefined> {
+    const body = (await this.readCache<T>(url)) ?? fallback;
+    if (body === undefined) return undefined;
+    const next = change(structuredClone(body));
+    await this.writeCache(url, next);
+    return next;
+  }
+
+  /**
+   * Agenda de un periodo que no se abrió con señal: se arma con todas las
+   * órdenes guardadas en el teléfono (listas y detalles) que caen en el rango.
+   */
+  async agendaFromCache(url: string): Promise<unknown[] | undefined> {
+    const q = new URL(url).searchParams;
+    const from = q.get('from');
+    const to = q.get('to');
+    if (!from && !to) return undefined;
+    try {
+      const prefix = this.key(`${this.base}/work-orders`);
+      const found = new Map<string, any>();
+      for (const k of await idbKeys('cache')) {
+        const key = String(k);
+        if (!key.startsWith(prefix)) continue;
+        const body = (await idbGet<CacheEntry>('cache', k))?.body as any;
+        for (const w of Array.isArray(body) ? body : body && typeof body === 'object' && body.id ? [body] : []) {
+          if (!w?.id || !w.scheduledAt || w.status === 'CANCELLED') continue;
+          if ((from && w.scheduledAt < from) || (to && w.scheduledAt >= to)) continue;
+          const prev = found.get(w.id);
+          // La versión más reciente gana (el detalle trae los cambios hechos sin señal).
+          if (!prev || !Array.isArray(body)) {
+            found.set(w.id, {
+              ...w,
+              client: w.client ? { id: w.client.id, name: w.client.name, phone: w.client.phone ?? null } : prev?.client,
+              equipment: w.equipment ? { id: w.equipment.id, name: w.equipment.name } : null,
+            });
+          }
+        }
+      }
+      return [...found.values()].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Agrega un registro creado sin señal a las listas guardadas que empiezan
+   * por `path` (p. ej. "/clients"), si `fits` dice que le corresponde por sus
+   * filtros. Así aparece en las pantallas mientras se envía.
+   */
+  async addToLists<T>(path: string, item: T, fits: (q: URLSearchParams) => boolean, place: (list: T[], q: URLSearchParams) => T[] = (l) => [item, ...l]) {
+    try {
+      const base = this.key(`${this.base}${path}`);
+      for (const k of await idbKeys('cache')) {
+        const key = String(k);
+        if (key !== base && !key.startsWith(base + '?')) continue;
+        const entry = await idbGet<CacheEntry>('cache', k);
+        if (!Array.isArray(entry?.body)) continue;
+        const q = new URLSearchParams(key.slice(base.length + 1));
+        if (!fits(q)) continue;
+        await idbPut('cache', { ...entry, body: place(entry!.body as T[], q) }, k);
+      }
+    } catch {
+      /* se corrige al volver la señal */
+    }
+  }
+
   // ─── Fotos y firmas locales ───────────────────────────────────────────────
 
   localUrl(blobKey: string) {
@@ -195,10 +262,17 @@ export class OfflineService {
    * orden importa: la firma antes de terminar). Si no, lo guarda y devuelve
    * el resultado "optimista" que arma `optimistic`.
    */
-  mutate<T>(item: Omit<OutboxItem, 'sub' | 'createdAt'>, optimistic: () => Promise<T>, blob?: Blob): Observable<T> {
+  mutate<T>(
+    item: Omit<OutboxItem, 'sub' | 'createdAt'>,
+    optimistic: () => Promise<T>,
+    blob?: Blob,
+    /** Altas: si hay cualquier cambio en cola, se encola detrás (puede depender de él, p. ej. su cliente). */
+    opts: { afterQueue?: boolean } = {},
+  ): Observable<T> {
     return from(
       (async () => {
-        if (this.online() && !this.hasPending(item.workOrderId)) {
+        const waits = this.hasPending(item.workOrderId) || (!!opts.afterQueue && this.pending().length > 0);
+        if (this.online() && !waits) {
           try {
             return await firstValueFrom(this.send(item, blob));
           } catch (err) {
@@ -345,7 +419,8 @@ export class OfflineService {
     this.lastPrefetch = Date.now();
     try {
       const get = <T>(path: string) => firstValueFrom(this.http.get<T>(`${this.base}${path}`));
-      await Promise.all([get('/technicians/me'), get('/equipment-types')]);
+      // También las listas que usan los formularios, para crear sin señal.
+      await Promise.all([get('/technicians/me'), get('/equipment-types'), get('/clients?take=200'), get('/clients?take=100')]);
       const ids = new Set<string>();
       for (const status of ['IN_PROGRESS', 'ON_HOLD', 'SCHEDULED']) {
         const list = await get<{ id: string }[]>(`/work-orders?status=${status}&take=30`);
