@@ -502,3 +502,26 @@ button.mg-item:hover { border-color: var(--mg-azul); }
 }
 .mg-month-more { font-size: .72rem; color: var(--mg-gris); padding-left: .2rem; }
 @media (min-width: 700px) { .mg-month-cell { min-height: 104px; } }
+
+/* ─── Indicadores ───────────────────────────────────────────────────────────── */
+.mg-stat-link { display: block; color: inherit; text-decoration: none; }
+.mg-stat-link:hover { border-color: var(--mg-azul); }
+.mg-star { color: var(--mg-azul-ui); font-size: 1.05rem; margin-right: .25rem; }
+.mg-bars { display: flex; align-items: stretch; gap: .5rem; height: 200px; }
+.mg-bar-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .25rem; outline: none; border-radius: 8px; padding-top: .1rem; }
+.mg-bar-col:hover, .mg-bar-col:focus-visible { background: var(--mg-fondo-suave); }
+.mg-bar-col:focus-visible { box-shadow: 0 0 0 3px var(--mg-azul-ui); }
+.mg-bar-value { font-size: .72rem; font-weight: 700; color: var(--mg-tinta); white-space: nowrap; visibility: hidden; font-variant-numeric: tabular-nums; }
+.mg-bar-value.is-shown { visibility: visible; }
+.mg-bar-track { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--mg-borde); }
+.mg-bar { display: block; width: min(36px, 70%); border-radius: 4px 4px 0 0; background: var(--mg-azul-ui); }
+.mg-bar-label { font-size: .75rem; color: var(--mg-gris); }
+.mg-table-toggle { margin-top: .75rem; }
+.mg-table-toggle summary { cursor: pointer; color: var(--mg-azul-ui); font-weight: 600; font-size: .9rem; min-height: 44px; display: flex; align-items: center; }
+.mg-table-wrap { overflow-x: auto; }
+.mg-table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.mg-table th, .mg-table td { padding: .4rem .5rem; text-align: right; border-bottom: 1px solid var(--mg-borde); white-space: nowrap; }
+.mg-table th:first-child, .mg-table td:first-child { text-align: left; }
+.mg-table thead th { color: var(--mg-gris); font-weight: 600; }
+.mg-share { display: block; height: 4px; margin-top: .35rem; border-radius: 2px; background: var(--mg-fondo-suave); overflow: hidden; }
+.mg-share > span { display: block; height: 100%; border-radius: 2px; background: var(--mg-azul-ui); }

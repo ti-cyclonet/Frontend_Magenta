@@ -83,7 +83,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
         }
 
         @if (summary(); as s) {
-          <div class="mg-section"><h2>Este mes</h2><a routerLink="/cuenta/comision" class="mg-small">Estado de cuenta</a></div>
+          <div class="mg-section"><h2>Este mes</h2><a routerLink="/indicadores" class="mg-small">Ver indicadores</a></div>
           <div class="mg-stats">
             <div class="mg-stat"><span class="mg-stat-value">{{ s.completedCount }}</span><span class="mg-stat-label">Órdenes terminadas</span></div>
             <div class="mg-stat"><span class="mg-stat-value">{{ s.revenue | cop }}</span><span class="mg-stat-label">Cobrado</span></div>
