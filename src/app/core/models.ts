@@ -84,6 +84,16 @@ export interface Equipment {
   type?: { id: string; name: string; icon: string | null };
 }
 
+/** Visita futura de un mantenimiento recurrente (aún sin orden). */
+export interface PlanVisit {
+  planId: string;
+  dueAt: string;
+  durationMinutes: number | null;
+  title: string;
+  equipment: { id: string; name: string };
+  client: { id: string; name: string };
+}
+
 /** Mantenimiento recurrente de un equipo: crea solo las OT preventivas. */
 export interface MaintenancePlan {
   id: string;
