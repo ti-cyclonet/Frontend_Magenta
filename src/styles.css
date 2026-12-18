@@ -525,3 +525,10 @@ button.mg-item:hover { border-color: var(--mg-azul); }
 .mg-table thead th { color: var(--mg-gris); font-weight: 600; }
 .mg-share { display: block; height: 4px; margin-top: .35rem; border-radius: 2px; background: var(--mg-fondo-suave); overflow: hidden; }
 .mg-share > span { display: block; height: 100%; border-radius: 2px; background: var(--mg-azul-ui); }
+
+/* Visita futura de un mantenimiento recurrente (aún sin orden) */
+.mg-ev.is-planned, .mg-ev-row.is-planned, .mg-chip.is-planned {
+  background: transparent; border-style: dashed; border-width: 1px 1px 1px 4px; border-color: var(--mg-tone);
+}
+.mg-ev-row.is-planned { border-left-style: dashed; }
+.mg-dot.is-planned { background: transparent; box-shadow: inset 0 0 0 2px var(--mg-tone); }

@@ -4,7 +4,22 @@ import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { FechaPipe } from '../../core/format';
 import { WORK_ORDER_STATUS } from '../../core/labels';
-import { WorkOrder } from '../../core/models';
+import { PlanVisit, WorkOrder } from '../../core/models';
+import { catchError, forkJoin, of } from 'rxjs';
+
+/** Orden, o visita futura de un mantenimiento recurrente (aún sin orden): lleva al equipo. */
+type AgendaItem = WorkOrder & { planned?: boolean };
+
+function visitItem(v: PlanVisit): AgendaItem {
+  return {
+    id: `plan:${v.planId}:${v.dueAt}`, planned: true, code: '', clientId: v.client.id, equipmentId: v.equipment.id,
+    kind: 'PREVENTIVE', source: 'DIRECT', shotraContractCode: null, title: v.title, description: null,
+    scheduledAt: v.dueAt, durationMinutes: v.durationMinutes, address: null, status: 'SCHEDULED',
+    startedAt: null, completedAt: null, cancelledAt: null, cancelReason: null, checklist: {}, findings: null,
+    recommendations: null, signedByName: null, signatureUrl: null, chargedAmount: null, currency: 'COP', createdAt: v.dueAt,
+    client: { id: v.client.id, name: v.client.name, phone: null }, equipment: v.equipment,
+  } as AgendaItem;
+}
 import { RefreshService } from '../../core/refresh.service';
 import { BadgeComponent, ErrorComponent } from '../../shared/ui';
 import {
@@ -61,13 +76,13 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
                 @if (narrow()) {
                   @if (of(d).length) {
                     <span class="mg-month-dots" aria-hidden="true">
-                      @for (wo of of(d).slice(0, 3); track wo.id) { <i class="mg-dot mg-tone-{{ tone(wo) }}"></i> }
+                      @for (wo of of(d).slice(0, 3); track wo.id) { <i class="mg-dot mg-tone-{{ tone(wo) }}" [class.is-planned]="wo.planned"></i> }
                       @if (of(d).length > 3) { <small>+{{ of(d).length - 3 }}</small> }
                     </span>
                   }
                 } @else {
                   @for (wo of of(d).slice(0, 3); track wo.id) {
-                    <span class="mg-chip mg-tone-{{ tone(wo) }}" aria-hidden="true">{{ wo.scheduledAt | fecha: 'hora' }} {{ wo.title }}</span>
+                    <span class="mg-chip mg-tone-{{ tone(wo) }}" [class.is-planned]="wo.planned" aria-hidden="true">{{ wo.scheduledAt | fecha: 'hora' }} {{ wo.title }}</span>
                   }
                   @if (of(d).length > 3) { <span class="mg-month-more" aria-hidden="true">+{{ of(d).length - 3 }} más</span> }
                 }
@@ -84,13 +99,17 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
                 <button type="button" class="mg-icon-btn" [attr.aria-label]="'Nueva orden el ' + dayLabel(d)" (click)="newAt(d, 8)"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
               </div>
               @for (wo of of(d); track wo.id) {
-                <a class="mg-ev-row mg-tone-{{ tone(wo) }}" [routerLink]="['/ordenes', wo.id]">
+                <a class="mg-ev-row mg-tone-{{ tone(wo) }}" [routerLink]="link(wo)" [class.is-planned]="wo.planned">
                   <span class="mg-ev-time">{{ wo.scheduledAt | fecha: 'hora' }}</span>
                   <span class="mg-ev-main">
                     <span class="mg-ev-title">{{ wo.title }}</span>
                     <span class="mg-ev-sub">{{ wo.client?.name }}</span>
                   </span>
-                  <mg-badge [tone]="status[wo.status]" />
+                  @if (wo.planned) {
+                    <span class="mg-badge mg-badge-azul"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Planeada</span>
+                  } @else {
+                    <mg-badge [tone]="status[wo.status]" />
+                  }
                 </a>
               } @empty {
                 <p class="mg-small mg-muted mg-cal-empty">Sin trabajos.</p>
@@ -121,10 +140,10 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
                           [attr.aria-label]="'Nueva orden el ' + dayLabel(d) + ' a las ' + hourLabel(h)" (click)="newAt(d, h)"></button>
                 }
                 @for (p of placed(d); track p.item.id) {
-                  <a class="mg-ev mg-tone-{{ tone(p.item) }}" [routerLink]="['/ordenes', p.item.id]"
+                  <a class="mg-ev mg-tone-{{ tone(p.item) }}" [routerLink]="link(p.item)" [class.is-planned]="p.item.planned"
                      [style.top.px]="top(p.start)" [style.height.px]="height(p.start, p.end)"
                      [style.left]="'calc(' + (p.col * 100) / p.cols + '% + 2px)'" [style.width]="'calc(' + 100 / p.cols + '% - 4px)'"
-                     [attr.aria-label]="(p.item.scheduledAt | fecha: 'hora') + ', ' + p.item.title + ', ' + (p.item.client?.name ?? '') + ', ' + status[p.item.status].label">
+                     [attr.aria-label]="(p.item.scheduledAt | fecha: 'hora') + ', ' + p.item.title + ', ' + (p.item.client?.name ?? '') + ', ' + (p.item.planned ? 'visita planeada' : status[p.item.status].label)">
                     <span class="mg-ev-time">{{ p.item.scheduledAt | fecha: 'hora' }}</span>
                     <span class="mg-ev-title">{{ p.item.title }}</span>
                     @if (height(p.start, p.end) > 50) { <span class="mg-ev-sub">{{ p.item.client?.name }}</span> }
@@ -169,7 +188,7 @@ export class AgendaPage implements OnInit, OnDestroy {
   readonly anchor = signal<DayKey>(today());
   readonly todayKey = signal<DayKey>(today());
   readonly nowMin = signal(minutesOf(new Date().toISOString()));
-  readonly items = signal<WorkOrder[]>([]);
+  readonly items = signal<AgendaItem[]>([]);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   private timer?: ReturnType<typeof setInterval>;
@@ -193,7 +212,7 @@ export class AgendaPage implements OnInit, OnDestroy {
   readonly showsToday = computed(() => this.days().includes(this.todayKey()) && (this.mode() !== 'mes' || sameMonth(this.anchor(), this.todayKey())));
 
   private readonly byDay = computed(() => {
-    const map = new Map<DayKey, WorkOrder[]>();
+    const map = new Map<DayKey, AgendaItem[]>();
     for (const wo of this.items()) {
       if (!wo.scheduledAt) continue;
       const k = dayOf(wo.scheduledAt);
@@ -267,9 +286,14 @@ export class AgendaPage implements OnInit, OnDestroy {
   private async load(from: DayKey, to: DayKey, silent = false) {
     if (!silent) this.loading.set(true);
     if (!silent) this.error.set(null);
-    this.api.workOrders({ from: startIso(from), to: startIso(to), take: 200 }).subscribe({
-      next: (list) => {
-        this.items.set(list);
+    const range = { from: startIso(from), to: startIso(to) };
+    forkJoin({
+      orders: this.api.workOrders({ ...range, take: 200 }),
+      // Si las visitas no cargan (p. ej. sin señal y nunca vistas), la agenda sigue con las órdenes.
+      visits: this.api.planVisits(range.from, range.to).pipe(catchError(() => of([] as PlanVisit[]))),
+    }).subscribe({
+      next: ({ orders, visits }) => {
+        this.items.set([...orders, ...visits.map(visitItem)]);
         this.loading.set(false);
       },
       error: (err) => {
@@ -312,11 +336,16 @@ export class AgendaPage implements OnInit, OnDestroy {
     this.sync();
   }
 
+  /** Una orden abre su detalle; una visita planeada, la hoja de vida del equipo. */
+  link(item: AgendaItem) {
+    return item.planned ? ['/equipos', item.equipmentId] : ['/ordenes', item.id];
+  }
+
   newAt(d: DayKey, h: number) {
     void this.router.navigate(['/ordenes/nueva'], { queryParams: { fecha: dateTimeInput(d, h) } });
   }
 
-  of(d: DayKey): WorkOrder[] {
+  of(d: DayKey): AgendaItem[] {
     return this.byDay().get(d) ?? [];
   }
 
@@ -336,7 +365,7 @@ export class AgendaPage implements OnInit, OnDestroy {
     return Math.max(28, ((end - start) / 60) * HOUR_PX - 2);
   }
 
-  tone(wo: WorkOrder) {
+  tone(wo: AgendaItem) {
     return WORK_ORDER_STATUS[wo.status].tone;
   }
   inMonth(d: DayKey) {
