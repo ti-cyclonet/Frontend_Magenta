@@ -83,6 +83,14 @@ import { OfflineService } from '../../core/offline/offline.service';
             <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
           </a>
         </li>
+        <li>
+          <a class="mg-item" routerLink="/cuenta/pagos-en-linea">
+            <span class="mg-item-icon"><i class="bi bi-qr-code" aria-hidden="true"></i></span>
+            <span class="mg-item-body"><span class="mg-item-title">Pagos en línea <span class="mg-badge mg-badge-alerta">Próximamente</span></span>
+              <span class="mg-item-sub">Cobre a sus clientes con Mercado Pago</span></span>
+            <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
+          </a>
+        </li>
       </ul>
 
       <div class="mg-section"><h2>Comisión de Magenta</h2></div>
