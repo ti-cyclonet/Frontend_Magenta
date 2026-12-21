@@ -29,6 +29,12 @@ export const routes: Routes = [
     title: 'Informe del trabajo · Magenta',
     loadComponent: () => import('./public/report.page').then((m) => m.PublicReportPage),
   },
+  // Cuenta de cobro para el cliente del técnico: pública, por enlace.
+  {
+    path: 'cobro/:token',
+    title: 'Cuenta de cobro · Magenta',
+    loadComponent: () => import('./public/collection.page').then((m) => m.PublicCollectionPage),
+  },
   {
     path: 'legal/:doc',
     loadComponent: () => import('./auth/legal.page').then((m) => m.LegalPage),
@@ -48,6 +54,8 @@ export const routes: Routes = [
       { path: 'ordenes/:id/editar', title: 'Editar orden · Magenta', loadComponent: () => import('./pages/work-orders/form.page').then((m) => m.WorkOrderFormPage) },
       { path: 'ordenes/:id/terminar', title: 'Terminar orden · Magenta', loadComponent: () => import('./pages/work-orders/complete.page').then((m) => m.CompleteWorkOrderPage) },
 
+      { path: 'ordenes/:id/cobro', title: 'Cuenta de cobro · Magenta', loadComponent: () => import('./pages/collections/order-collection.page').then((m) => m.OrderCollectionPage) },
+
       { path: 'clientes', title: 'Clientes · Magenta', loadComponent: () => import('./pages/clients/list.page').then((m) => m.ClientsPage) },
       { path: 'clientes/nuevo', title: 'Nuevo cliente · Magenta', loadComponent: () => import('./pages/clients/form.page').then((m) => m.ClientFormPage) },
       { path: 'clientes/:id', title: 'Cliente · Magenta', loadComponent: () => import('./pages/clients/detail.page').then((m) => m.ClientDetailPage) },
@@ -61,6 +69,8 @@ export const routes: Routes = [
       { path: 'cuenta', title: 'Mi cuenta · Magenta', loadComponent: () => import('./pages/account/account.page').then((m) => m.AccountPage) },
       { path: 'indicadores', title: 'Indicadores · Magenta', loadComponent: () => import('./pages/indicators.page').then((m) => m.IndicatorsPage) },
       { path: 'cuenta/pagos-en-linea', title: 'Pagos en línea · Magenta', loadComponent: () => import('./pages/account/online-payments.page').then((m) => m.OnlinePaymentsPage) },
+      { path: 'cuenta/cobros', title: 'Cuentas de cobro · Magenta', loadComponent: () => import('./pages/collections/list.page').then((m) => m.CollectionsPage) },
+      { path: 'cuenta/datos-de-cobro', title: 'Datos para cobrar · Magenta', loadComponent: () => import('./pages/collections/issuer.page').then((m) => m.IssuerPage) },
       { path: 'cuenta/precios', title: 'Mis precios · Magenta', loadComponent: () => import('./pages/account/prices.page').then((m) => m.PricesPage) },
       { path: 'cuenta/comision', title: 'Estado de cuenta · Magenta', loadComponent: () => import('./pages/account/statement.page').then((m) => m.StatementPage) },
     ],

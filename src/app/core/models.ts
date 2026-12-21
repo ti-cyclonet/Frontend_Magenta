@@ -202,7 +202,62 @@ export interface WorkOrderEvidence {
   createdAt: string;
 }
 
+export type CollectionAccountStatus = 'ISSUED' | 'PAID' | 'VOIDED';
+
+/** Datos del técnico que van en sus cuentas de cobro. */
+export interface CollectionIssuer {
+  legalName: string | null;
+  documentType: string | null;
+  documentNumber: string | null;
+  billingAddress: string | null;
+  paymentInfo: string | null;
+  notVatResponsible: boolean;
+  nextNumber: number;
+  complete: boolean;
+}
+
+/** Cuenta de cobro al cliente por una OT (no es factura electrónica). */
+export interface CollectionAccount {
+  id: string;
+  workOrderId: string;
+  number: number;
+  issuedAt: string;
+  dueAt: string | null;
+  clientName: string;
+  concept: string;
+  amount: number;
+  status: CollectionAccountStatus;
+  paidAt: string | null;
+  token: string;
+  tokenExpiresAt: string;
+  workOrder?: { id: string; code: string; title: string };
+}
+
+export interface CollectionAccountList {
+  items: CollectionAccount[];
+  pendingTotal: number;
+  pendingCount: number;
+}
+
+export interface PublicCollectionAccount {
+  number: number;
+  issuedAt: string;
+  dueAt: string | null;
+  status: CollectionAccountStatus;
+  paidAt: string | null;
+  issuer: { name: string; documentType: string; document: string; phone: string | null; email: string | null; address: string | null; city: string | null };
+  client: { name: string; document: string | null; address: string | null };
+  concept: string;
+  amount: number;
+  amountInWords: string;
+  paymentInfo: string | null;
+  notVatResponsible: boolean;
+  expiresAt: string;
+}
+
 export interface WorkOrderDetail extends WorkOrder {
+  /** La cuenta de cobro vigente, si tiene. */
+  collectionAccounts?: CollectionAccount[];
   client: Client;
   equipment: (Equipment & { type: EquipmentType }) | null;
   costs: WorkOrderCost[];
