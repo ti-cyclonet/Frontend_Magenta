@@ -6,7 +6,8 @@ import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { BiPipe, CopPipe, FechaPipe, newId, whatsappLink } from '../../core/format';
 import { COST_KIND, EQUIPMENT_STATUS, WORK_ORDER_KIND, WORK_ORDER_STATUS, entries } from '../../core/labels';
-import { ChecklistItemDef, CostKind, CostPreset, WorkOrderDetail, WorkOrderEvidence } from '../../core/models';
+import { ProfileStore } from '../../core/profile.store';
+import { ChecklistItemDef, CostKind, CostPreset, TeamMember, WorkOrderDetail, WorkOrderEvidence } from '../../core/models';
 import { EvidencePhotosComponent } from '../../shared/evidence-photos.component';
 import { OfflineService } from '../../core/offline/offline.service';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
@@ -53,6 +54,33 @@ export class WorkOrderDetailPage implements OnInit {
     const wo = this.wo();
     return !!wo?.reportToken && !!wo.reportTokenExpiresAt && new Date(wo.reportTokenExpiresAt).getTime() > Date.now();
   });
+
+  private profile = inject(ProfileStore);
+  /** La orden es de una empresa que se la asignó a este técnico. */
+  readonly assignee = computed(() => this.wo()?.role === 'ASSIGNEE');
+  readonly members = signal<TeamMember[]>([]);
+  /** La empresa puede asignar: orden abierta y que no venga de Shotra. */
+  readonly canAssign = computed(() => !this.assignee() && this.isOpen() && this.wo()?.source !== 'SHOTRA' && this.members().length > 0);
+  /** Avisarle al técnico asignado por WhatsApp. */
+  readonly notifyUrl = computed(() => {
+    const wo = this.wo();
+    const phone = whatsappLink(wo?.assignedTechnician?.phone);
+    if (!wo || !phone) return null;
+    return `${phone}?text=${encodeURIComponent(`Hola, ${wo.assignedTechnician!.displayName}. Le asigné la orden ${wo.code} (${wo.title}). Véala en Magenta: ${location.origin}/ordenes/${wo.id}`)}`;
+  });
+
+  async assign(select: HTMLSelectElement) {
+    const wo = this.wo();
+    const to = select.value || null;
+    if (!wo || to === (wo.assignedTechnician?.id ?? null)) return;
+    if (wo.status !== 'SCHEDULED' && wo.assignedTechnician && !confirm(`${wo.assignedTechnician.displayName} ya empezó esta orden. Si la reasigna, dejará de verla. ¿Desea continuar?`)) {
+      select.value = wo.assignedTechnician.id;
+      return;
+    }
+    await this.run(() => firstValueFrom(this.api.assign(wo.id, to)));
+    // Si no se pudo, el selector vuelve a mostrar lo que vale.
+    if (this.error()) select.value = wo.assignedTechnician?.id ?? '';
+  }
 
   readonly isOpen = computed(() => {
     const s = this.wo()?.status;
@@ -134,6 +162,9 @@ export class WorkOrderDetailPage implements OnInit {
 
   ngOnInit() {
     this.load();
+    void this.profile.load().then((t) => {
+      if (t?.teamName) this.api.team().subscribe({ next: (team) => this.members.set(team.members), error: () => undefined });
+    });
   }
 
   load() {

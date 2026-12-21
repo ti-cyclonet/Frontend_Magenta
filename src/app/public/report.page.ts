@@ -52,11 +52,12 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
             <dt>Cliente</dt><dd>{{ r.client.name }}</dd>
             @if (r.address) { <dt>Dirección</dt><dd>{{ r.address }}</dd> }
             <dt>Terminado</dt><dd>{{ r.completedAt | fecha: 'completa' }}</dd>
-            <dt>Técnico</dt><dd>{{ r.technician.name }}</dd>
+            @if (r.performedBy) { <dt>Empresa</dt><dd>{{ r.technician.name }}</dd><dt>Técnico</dt><dd>{{ r.performedBy }}</dd> }
+            @else { <dt>Técnico</dt><dd>{{ r.technician.name }}</dd> }
           </dl>
           @if (r.technician.phone) {
             <div class="mg-actions mg-no-print">
-              <a class="mg-btn mg-btn-sec mg-btn-sm" [href]="'tel:' + r.technician.phone"><i class="bi bi-telephone" aria-hidden="true"></i>Llamar al técnico</a>
+              <a class="mg-btn mg-btn-sec mg-btn-sm" [href]="'tel:' + r.technician.phone"><i class="bi bi-telephone" aria-hidden="true"></i>{{ r.performedBy ? 'Llamar a la empresa' : 'Llamar al técnico' }}</a>
               @if (whatsapp(); as wa) {
                 <a class="mg-btn mg-btn-sec mg-btn-sm" [href]="wa" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp</a>
               }

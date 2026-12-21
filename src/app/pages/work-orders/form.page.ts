@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, inject, signal } from '@angular/core';
+import { Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -6,7 +6,8 @@ import { ApiService, WorkOrderInput } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { dateTimeInputToIso, isoToDateTimeInput, newId } from '../../core/format';
 import { WORK_ORDER_KIND, entries } from '../../core/labels';
-import { Client, Equipment, WorkOrderDetail, WorkOrderKind } from '../../core/models';
+import { ProfileStore } from '../../core/profile.store';
+import { Client, Equipment, TeamMember, WorkOrderDetail, WorkOrderKind } from '../../core/models';
 import { ErrorComponent, LoadingComponent } from '../../shared/ui';
 
 const DURATIONS = [
@@ -109,6 +110,25 @@ const DURATIONS = [
             <span class="mg-hint">Si la deja vacía, se usa la del cliente.</span>
           </div>
 
+          @if (isCompany()) {
+            @if (!id && members().length) {
+              <div class="mg-field">
+                <label for="assigned">¿Quién la hace?</label>
+                <select id="assigned" class="mg-select" formControlName="assignedTechnicianId">
+                  <option value="">Yo, o sin asignar</option>
+                  @for (m of members(); track m.id) { <option [value]="m.id">{{ m.displayName }}</option> }
+                </select>
+              </div>
+            }
+            @if (editing()?.source !== 'SHOTRA') {
+              <div class="mg-field">
+                <label for="agreed">Valor para el cliente (COP) <span class="mg-muted">(opcional)</span></label>
+                <input id="agreed" class="mg-input mg-num" type="number" inputmode="numeric" min="0" step="1" formControlName="agreedAmount" />
+                <span class="mg-hint">Si lo escribe, el técnico lo ve y no lo puede cambiar. Si lo deja vacío, él escribe lo que cobró.</span>
+              </div>
+            }
+          }
+
           <mg-error [message]="error()" />
           <button class="mg-btn mg-btn-block" type="submit" [disabled]="busy()">
             {{ busy() ? 'Guardando…' : id ? 'Guardar cambios' : 'Crear orden' }}
@@ -122,6 +142,7 @@ export class WorkOrderFormPage implements OnInit {
   private api = inject(ApiService);
   private router = inject(Router);
   private fb = inject(FormBuilder);
+  private profile = inject(ProfileStore);
 
   @Input() id?: string;
   @Input() cliente?: string;
@@ -140,7 +161,11 @@ export class WorkOrderFormPage implements OnInit {
     scheduledAt: [''],
     durationMinutes: [null as number | null],
     address: [''],
+    assignedTechnicianId: [''],
+    agreedAmount: [null as number | null, [Validators.min(0), Validators.max(1_000_000_000)]],
   });
+  readonly isCompany = computed(() => !!this.profile.technician()?.teamName);
+  readonly members = signal<TeamMember[]>([]);
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
@@ -154,7 +179,7 @@ export class WorkOrderFormPage implements OnInit {
     try {
       if (this.id) {
         const wo = await firstValueFrom(this.api.workOrder(this.id));
-        if (wo.status === 'COMPLETED' || wo.status === 'CANCELLED') {
+        if (wo.status === 'COMPLETED' || wo.status === 'CANCELLED' || wo.role === 'ASSIGNEE') {
           await this.router.navigate(['/ordenes', wo.id]);
           return;
         }
@@ -167,9 +192,12 @@ export class WorkOrderFormPage implements OnInit {
           scheduledAt: isoToDateTimeInput(wo.scheduledAt),
           durationMinutes: wo.durationMinutes,
           address: wo.address ?? '',
+          agreedAmount: wo.agreedAmount ?? null,
         });
       } else {
         if (this.fecha && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(this.fecha)) this.form.patchValue({ scheduledAt: this.fecha });
+        // Sin el equipo (p. ej. sin señal y nunca abierto) igual se puede crear la orden.
+        if ((await this.profile.load())?.teamName) this.api.team().subscribe({ next: (t) => this.members.set(t.members), error: () => undefined });
         this.clients.set(await firstValueFrom(this.api.clients({ take: 200 })));
         if (this.cliente && this.clients().some((c) => c.id === this.cliente)) {
           this.form.patchValue({ clientId: this.cliente });
@@ -199,7 +227,7 @@ export class WorkOrderFormPage implements OnInit {
   async save() {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.error.set(this.form.controls.clientId.invalid ? 'Elija el cliente.' : 'Escriba qué hay que hacer.');
+      this.error.set(this.form.controls.clientId.invalid ? 'Elija el cliente.' : this.form.controls.agreedAmount.invalid ? 'Revise el valor para el cliente.' : 'Escriba qué hay que hacer.');
       return;
     }
     const v = this.form.getRawValue();
@@ -210,6 +238,8 @@ export class WorkOrderFormPage implements OnInit {
       scheduledAt: dateTimeInputToIso(v.scheduledAt),
       durationMinutes: v.durationMinutes ?? undefined,
       address: v.address?.trim() || undefined,
+      // null quita el valor que había; al crear, sin valor no se envía.
+      agreedAmount: !this.isCompany() ? undefined : v.agreedAmount != null ? Math.round(Number(v.agreedAmount) * 100) / 100 : this.id ? null : undefined,
     };
     this.busy.set(true);
     this.error.set(null);
@@ -219,7 +249,7 @@ export class WorkOrderFormPage implements OnInit {
         await this.router.navigate(['/ordenes', this.id]);
       } else {
         const wo = await firstValueFrom(
-          this.api.createWorkOrder({ ...data, id: this.newId, clientId: v.clientId!, equipmentId: v.equipmentId || undefined }),
+          this.api.createWorkOrder({ ...data, id: this.newId, clientId: v.clientId!, equipmentId: v.equipmentId || undefined, assignedTechnicianId: v.assignedTechnicianId || undefined }),
         );
         await this.router.navigate(['/ordenes', wo.id], { replaceUrl: true });
       }

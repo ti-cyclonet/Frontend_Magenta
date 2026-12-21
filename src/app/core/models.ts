@@ -16,6 +16,32 @@ export interface Technician {
   phone: string | null;
   city: string | null;
   shotraLinked: boolean;
+  /** Con nombre, la cuenta es una empresa con equipo de trabajo. */
+  teamName?: string | null;
+}
+
+export interface TeamMember {
+  id: string;
+  displayName: string;
+  email: string;
+  phone: string | null;
+  joinedAt: string;
+  openOrders: number;
+}
+
+export interface TeamInvitation {
+  id: string;
+  token: string;
+  note: string | null;
+  expiresAt: string;
+}
+
+/** Equipo de trabajo: el propio (name) o la empresa a la que pertenece (company). */
+export interface Team {
+  name: string | null;
+  members: TeamMember[];
+  invitations: TeamInvitation[];
+  company: { name: string | null; phone: string | null; joinedAt: string } | null;
 }
 
 export interface Client {
@@ -168,6 +194,12 @@ export interface WorkOrder {
   signedByName: string | null;
   signatureUrl: string | null;
   chargedAmount: number | null;
+  /** Valor que fijó la empresa: el técnico asignado no lo cambia. */
+  agreedAmount?: number | null;
+  /** ASSIGNEE: la orden es de una empresa que se la asignó. */
+  role?: 'OWNER' | 'ASSIGNEE';
+  company?: { name: string | null; phone: string | null } | null;
+  assignedTechnician?: { id: string; displayName: string; phone: string | null } | null;
   currency: string;
   /** Creada por un mantenimiento recurrente. */
   maintenancePlanId?: string | null;
@@ -264,7 +296,8 @@ export interface WorkOrderDetail extends WorkOrder {
   costs: WorkOrderCost[];
   evidence: WorkOrderEvidence[];
   commissionCharge: CommissionCharge | null;
-  totals: { revenue: number; costs: number; commission: number; profit: number };
+  /** null para el técnico asignado: la utilidad y la comisión solo las ve la empresa. */
+  totals: { revenue: number; costs: number; commission: number; profit: number } | null;
 }
 
 export interface MonthSummary {
@@ -315,7 +348,10 @@ export interface PublicReport {
   startedAt: string | null;
   completedAt: string | null;
   address: string | null;
+  /** Quien responde: el técnico o su empresa. */
   technician: { name: string; phone: string | null };
+  /** En una empresa, el técnico que hizo el trabajo. */
+  performedBy?: string | null;
   client: { name: string };
   equipment: {
     name: string;

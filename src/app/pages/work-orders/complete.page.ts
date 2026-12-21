@@ -58,6 +58,12 @@ export class CompleteWorkOrderPage implements OnInit {
     return wo?.source === 'SHOTRA' && wo.shotraAgreedPrice != null ? wo.shotraAgreedPrice : null;
   });
 
+  /** Orden de una empresa con el valor ya fijado: el técnico no lo escribe. */
+  readonly agreedPrice = computed(() => {
+    const wo = this.wo();
+    return wo?.role === 'ASSIGNEE' && wo.source !== 'SHOTRA' && wo.agreedAmount != null ? wo.agreedAmount : null;
+  });
+
   async ngOnInit() {
     try {
       const wo = await firstValueFrom(this.api.workOrder(this.id));
@@ -67,6 +73,7 @@ export class CompleteWorkOrderPage implements OnInit {
       }
       this.wo.set(wo);
       if (wo.source === 'SHOTRA' && wo.shotraAgreedPrice != null) this.chargedAmount = wo.shotraAgreedPrice;
+      else if (wo.agreedAmount != null) this.chargedAmount = wo.agreedAmount;
       this.evidence.set(wo.evidence ?? []);
       this.answers = { ...(wo.checklist ?? {}) };
       this.findings = wo.findings ?? '';

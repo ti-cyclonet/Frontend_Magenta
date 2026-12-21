@@ -5,7 +5,7 @@ import { ApiService } from '../core/api.service';
 import { RefreshService } from '../core/refresh.service';
 import { errorMessage } from '../core/errors';
 import { BiPipe, CopPipe, FechaPipe, currentPeriod, todayBounds } from '../core/format';
-import { EQUIPMENT_STATUS, WORK_ORDER_STATUS } from '../core/labels';
+import { EQUIPMENT_STATUS, WORK_ORDER_STATUS, teamLabel } from '../core/labels';
 import { Equipment, MonthSummary, WorkOrder } from '../core/models';
 import { ProfileStore } from '../core/profile.store';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
@@ -33,6 +33,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
                   <span class="mg-item-body">
                     <span class="mg-item-title">{{ wo.scheduledAt | fecha: 'hora' }} · {{ wo.title }}</span>
                     <span class="mg-item-sub">{{ wo.client?.name }}@if (wo.address) { · {{ wo.address }} }</span>
+                    @if (team(wo); as t) { <span class="mg-item-sub"><i class="bi bi-people" aria-hidden="true"></i> {{ t }}</span> }
                   </span>
                   <mg-badge [tone]="status[wo.status]" />
                 </a>
@@ -52,6 +53,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
                   <span class="mg-item-body">
                     <span class="mg-item-title">{{ wo.title }}</span>
                     <span class="mg-item-sub">{{ wo.code }} · {{ wo.client?.name }}</span>
+                    @if (team(wo); as t) { <span class="mg-item-sub"><i class="bi bi-people" aria-hidden="true"></i> {{ t }}</span> }
                   </span>
                   <mg-badge [tone]="status[wo.status]" />
                 </a>
@@ -102,6 +104,7 @@ export class HomePage implements OnInit {
   private api = inject(ApiService);
   private profile = inject(ProfileStore);
 
+  readonly team = teamLabel;
   readonly status = WORK_ORDER_STATUS;
   readonly equipmentStatus = EQUIPMENT_STATUS;
   readonly today = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', weekday: 'long', day: 'numeric', month: 'long' })

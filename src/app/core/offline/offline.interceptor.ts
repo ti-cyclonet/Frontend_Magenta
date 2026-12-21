@@ -45,6 +45,8 @@ export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
       }
     }),
     catchError((err) => {
+      // Ya no existe o ya no le toca (se la reasignaron): no se deja copia en el teléfono.
+      if (err instanceof HttpErrorResponse && err.status === 404 && DETAIL.test(req.url)) void off.forget(url);
       if (!isNetworkError(err)) return throwError(() => err);
       off.markOffline();
       const fail = err instanceof HttpErrorResponse ? err : new HttpErrorResponse({ status: 0, url });
