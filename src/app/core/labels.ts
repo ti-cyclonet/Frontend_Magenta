@@ -56,3 +56,16 @@ export const CHARGE_STATUS: Record<ChargeStatus, Tone> = {
 export const OPEN_STATUSES: WorkOrderStatus[] = ['SCHEDULED', 'IN_PROGRESS', 'ON_HOLD'];
 
 export const entries = <K extends string, V>(r: Record<K, V>) => Object.entries(r) as [K, V][];
+
+export const DOCUMENT_TYPE: Record<string, string> = {
+  CC: 'Cédula de ciudadanía', NIT: 'NIT', CE: 'Cédula de extranjería', PPT: 'PPT', PAS: 'Pasaporte',
+};
+
+/** Estado de una cuenta de cobro; por cobrar y con la fecha pasada = vencida. */
+export function collectionTone(a: { status: 'ISSUED' | 'PAID' | 'VOIDED'; dueAt: string | null }): Tone {
+  if (a.status === 'PAID') return { label: 'Pagada', icon: 'bi-check-circle', tone: 'ok' };
+  if (a.status === 'VOIDED') return { label: 'Anulada', icon: 'bi-x-circle', tone: 'gris' };
+  // dueAt es el mediodía del último día para pagar: vence al terminar ese día.
+  if (a.dueAt && new Date(a.dueAt).getTime() + 12 * 3600_000 <= Date.now()) return { label: 'Vencida', icon: 'bi-exclamation-triangle', tone: 'error' };
+  return { label: 'Por cobrar', icon: 'bi-hourglass-split', tone: 'alerta' };
+}

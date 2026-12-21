@@ -7,7 +7,8 @@ import { OfflineService } from './offline/offline.service';
 import {
   Client, ClientDetail, CostKind, Equipment, EquipmentDetail, EquipmentStatus, EquipmentType, MonthSummary,
   EvidenceStage, Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderEvidence, WorkOrderKind,
-  WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan, Indicators, PlanVisit,
+  WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan, Indicators, PlanVisit, CollectionAccount,
+  CollectionAccountList, CollectionAccountStatus, CollectionIssuer, PublicCollectionAccount,
 } from './models';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -447,6 +448,32 @@ export class ApiService {
       },
       png,
     );
+  }
+
+  // Cuentas de cobro (necesitan señal: el número lo da el servidor)
+  issuer() {
+    return this.http.get<CollectionIssuer>(`${this.base}/collection-accounts/issuer`);
+  }
+  saveIssuer(data: Record<string, unknown>) {
+    return this.http.put<CollectionIssuer>(`${this.base}/collection-accounts/issuer`, data);
+  }
+  collectionAccounts(q: { status?: CollectionAccountStatus; take?: number } = {}) {
+    return this.http.get<CollectionAccountList>(`${this.base}/collection-accounts`, { params: params(q) });
+  }
+  issueCollectionAccount(workOrderId: string, data: { id: string; clientName: string; clientDocument?: string; concept: string; dueAt?: string }) {
+    return this.http.post<CollectionAccount>(`${this.base}/work-orders/${workOrderId}/collection-account`, data);
+  }
+  collectionLink(id: string) {
+    return this.http.post<CollectionAccount>(`${this.base}/collection-accounts/${id}/link`, {});
+  }
+  setCollectionPaid(id: string, paid: boolean) {
+    return this.http.post<CollectionAccount>(`${this.base}/collection-accounts/${id}/paid`, { paid });
+  }
+  voidCollection(id: string, reason: string) {
+    return this.http.post<CollectionAccount>(`${this.base}/collection-accounts/${id}/void`, { reason });
+  }
+  publicCollection(token: string) {
+    return this.http.get<PublicCollectionAccount>(`${this.base}/public/collection-accounts/${encodeURIComponent(token)}`);
   }
 
   // Comisión de Magenta
