@@ -4,7 +4,7 @@ import { Observable, firstValueFrom, from } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth.service';
 import { errorMessage } from '../errors';
-import { WorkOrderDetail } from '../models';
+import { Team, WorkOrderDetail } from '../models';
 import { idbAll, idbDelete, idbGet, idbKeys, idbPut } from './idb';
 import { isNetworkError } from './net';
 
@@ -132,6 +132,14 @@ export class OfflineService {
       await idbPut('cache', { body, at: new Date().toISOString() } satisfies CacheEntry, this.key(url));
     } catch {
       /* sin espacio o sin IndexedDB: se sigue en línea */
+    }
+  }
+
+  async forget(url: string) {
+    try {
+      await idbDelete('cache', this.key(url));
+    } catch {
+      /* nada que borrar */
     }
   }
 
@@ -378,7 +386,11 @@ export class OfflineService {
             break;
           }
           // Rechazado: queda a la vista y se frenan los demás cambios de esa orden.
-          const failed = { ...item, error: errorMessage(err, 'El servidor no aceptó este cambio.') };
+          const gone = err instanceof HttpErrorResponse && err.status === 404 && item.url.includes('/work-orders/');
+          const failed = {
+            ...item,
+            error: gone ? 'Esta orden ya no está a su nombre: la empresa la reasignó o usted salió del equipo.' : errorMessage(err, 'El servidor no aceptó este cambio.'),
+          };
           await idbPut('outbox', failed);
           this.items.update((list) => list.map((i) => (i.seq === item.seq ? failed : i)));
           blocked.add(item.workOrderId);
@@ -407,6 +419,31 @@ export class OfflineService {
     }
   }
 
+  /**
+   * Quita del teléfono las órdenes de una empresa que ya no le tocan al
+   * técnico (las reasignaron o salió del equipo): traen datos de sus clientes.
+   * Las que tienen cambios sin enviar se conservan hasta resolverlos.
+   */
+  async pruneAssigned(inTeam: boolean, openIds: Set<string>) {
+    const mine = (w: any) => {
+      if (w?.role !== 'ASSIGNEE' || this.hasPending(w.id)) return true;
+      return inTeam && (w.status === 'COMPLETED' || w.status === 'CANCELLED' || openIds.has(w.id));
+    };
+    try {
+      const prefix = this.key(`${this.base}/work-orders`);
+      for (const k of await idbKeys('cache')) {
+        if (!String(k).startsWith(prefix)) continue;
+        const entry = await idbGet<CacheEntry>('cache', k);
+        if (Array.isArray(entry?.body)) {
+          const kept = entry!.body.filter(mine);
+          if (kept.length !== entry!.body.length) await idbPut('cache', { ...entry, body: kept }, k);
+        } else if (entry && !mine(entry.body)) await idbDelete('cache', k);
+      }
+    } catch {
+      /* se intenta de nuevo en la próxima precarga */
+    }
+  }
+
   // ─── Precarga ─────────────────────────────────────────────────────────────
 
   /**
@@ -418,14 +455,23 @@ export class OfflineService {
     if (!force && Date.now() - this.lastPrefetch < PREFETCH_EVERY_MS) return;
     this.lastPrefetch = Date.now();
     try {
-      const get = <T>(path: string) => firstValueFrom(this.http.get<T>(`${this.base}${path}`));
+      // Si se cae la señal a mitad de camino, el interceptor responde con lo guardado: con eso no se limpia nada.
+      let fresh = true;
+      const get = async <T>(path: string) => {
+        const res = await firstValueFrom(this.http.get<T>(`${this.base}${path}`, { observe: 'response' }));
+        if (res.statusText === 'OFFLINE') fresh = false;
+        return res.body as T;
+      };
       // También las listas que usan los formularios, para crear sin señal.
       await Promise.all([get('/technicians/me'), get('/equipment-types'), get('/clients?take=200'), get('/clients?take=100')]);
+      const team = await get<Team>('/team');
       const ids = new Set<string>();
       for (const status of ['IN_PROGRESS', 'ON_HOLD', 'SCHEDULED']) {
-        const list = await get<{ id: string }[]>(`/work-orders?status=${status}&take=30`);
+        const list = await get<{ id: string }[]>(`/work-orders?status=${status}&take=100`);
         list.forEach((w) => ids.add(w.id));
       }
+      if (!fresh) return;
+      await this.pruneAssigned(!!team.company, ids);
       for (const id of [...ids].slice(0, 40)) {
         if (!this.hasPending(id)) await get(`/work-orders/${id}`);
       }

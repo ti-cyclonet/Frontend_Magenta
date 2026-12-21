@@ -4,7 +4,7 @@ import { ApiService } from '../../core/api.service';
 import { RefreshService } from '../../core/refresh.service';
 import { errorMessage } from '../../core/errors';
 import { FechaPipe } from '../../core/format';
-import { WORK_ORDER_KIND, WORK_ORDER_STATUS, entries } from '../../core/labels';
+import { WORK_ORDER_KIND, WORK_ORDER_STATUS, entries, teamLabel } from '../../core/labels';
 import { WorkOrder, WorkOrderStatus } from '../../core/models';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
 
@@ -39,6 +39,7 @@ const PAGE = 30;
                     @if (wo.status === 'COMPLETED') { · Terminada el {{ wo.completedAt | fecha }} }
                     @else if (wo.scheduledAt) { · {{ wo.scheduledAt | fecha: 'completa' }} }
                   </span>
+                  @if (team(wo); as t) { <span class="mg-item-sub"><i class="bi bi-people" aria-hidden="true"></i> {{ t }}</span> }
                 </span>
                 <mg-badge [tone]="status[wo.status]" />
               </a>
@@ -67,6 +68,7 @@ export class WorkOrdersPage implements OnInit {
 
   @Input() estado?: string;
 
+  readonly team = teamLabel;
   readonly status = WORK_ORDER_STATUS;
   readonly kind = WORK_ORDER_KIND;
   readonly statuses = entries(WORK_ORDER_STATUS);

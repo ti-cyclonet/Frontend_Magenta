@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { FechaPipe } from '../../core/format';
-import { WORK_ORDER_STATUS } from '../../core/labels';
+import { WORK_ORDER_STATUS, teamLabel } from '../../core/labels';
 import { PlanVisit, WorkOrder } from '../../core/models';
 import { catchError, forkJoin, of } from 'rxjs';
 
@@ -103,7 +103,7 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
                   <span class="mg-ev-time">{{ wo.scheduledAt | fecha: 'hora' }}</span>
                   <span class="mg-ev-main">
                     <span class="mg-ev-title">{{ wo.title }}</span>
-                    <span class="mg-ev-sub">{{ wo.client?.name }}</span>
+                    <span class="mg-ev-sub">{{ wo.client?.name }}@if (team(wo); as t) { · {{ t }} }</span>
                   </span>
                   @if (wo.planned) {
                     <span class="mg-badge mg-badge-azul"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Planeada</span>
@@ -143,10 +143,10 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
                   <a class="mg-ev mg-tone-{{ tone(p.item) }}" [routerLink]="link(p.item)" [class.is-planned]="p.item.planned"
                      [style.top.px]="top(p.start)" [style.height.px]="height(p.start, p.end)"
                      [style.left]="'calc(' + (p.col * 100) / p.cols + '% + 2px)'" [style.width]="'calc(' + 100 / p.cols + '% - 4px)'"
-                     [attr.aria-label]="(p.item.scheduledAt | fecha: 'hora') + ', ' + p.item.title + ', ' + (p.item.client?.name ?? '') + ', ' + (p.item.planned ? 'visita planeada' : status[p.item.status].label)">
+                     [attr.aria-label]="(p.item.scheduledAt | fecha: 'hora') + ', ' + p.item.title + ', ' + (p.item.client?.name ?? '') + ', ' + (team(p.item) ? team(p.item) + ', ' : '') + (p.item.planned ? 'visita planeada' : status[p.item.status].label)">
                     <span class="mg-ev-time">{{ p.item.scheduledAt | fecha: 'hora' }}</span>
                     <span class="mg-ev-title">{{ p.item.title }}</span>
-                    @if (height(p.start, p.end) > 50) { <span class="mg-ev-sub">{{ p.item.client?.name }}</span> }
+                    @if (height(p.start, p.end) > 50) { <span class="mg-ev-sub">{{ p.item.client?.name }}@if (team(p.item); as t) { · {{ t }} }</span> }
                   </a>
                 }
                 @if (d === todayKey() && nowMin() >= hours().from * 60 && nowMin() <= hours().to * 60) {
@@ -179,6 +179,7 @@ export class AgendaPage implements OnInit, OnDestroy {
 
   readonly modes = MODES;
   readonly weekdays = WEEKDAYS;
+  readonly team = teamLabel;
   readonly status = WORK_ORDER_STATUS;
   readonly hourPx = HOUR_PX;
 

@@ -2,6 +2,7 @@ import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthError, AuthService, ContractChoice } from '../core/auth.service';
+import { pendingInvitation } from '../core/pending-invitation';
 import { ProfileStore } from '../core/profile.store';
 import { LogoComponent } from '../shared/logo.component';
 import { ErrorComponent } from '../shared/ui';
@@ -156,7 +157,9 @@ export class LoginPage implements OnInit {
   private async enter() {
     this.profile.clear();
     await this.profile.load(true);
-    const target = this.volver && this.volver.startsWith('/') && !this.volver.startsWith('//') ? this.volver : '/inicio';
+    const invitation = pendingInvitation();
+    const target = this.volver && this.volver.startsWith('/') && !this.volver.startsWith('//') ? this.volver
+      : invitation ? `/invitacion/${invitation}` : '/inicio';
     await this.router.navigateByUrl(target);
   }
 
