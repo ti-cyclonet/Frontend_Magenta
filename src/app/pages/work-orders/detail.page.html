@@ -253,6 +253,10 @@
         <div class="mg-total-row is-main"><span>Utilidad</span><span>{{ wo.totals.profit | cop }}</span></div>
         @if (isOpen()) { <p class="mg-small mg-muted" style="margin:.5rem 0 0">El valor cobrado y la comisión se registran al terminar la orden.</p> }
       </div>
+      @if (wo.status === 'COMPLETED' && (wo.chargedAmount ?? 0) > 0) {
+        <a class="mg-btn mg-btn-block" [routerLink]="['/ordenes', wo.id, 'cobro']" style="margin-bottom:.75rem">
+          <i class="bi bi-cash-coin" aria-hidden="true"></i>@if (wo.collectionAccounts?.[0]; as a) {Cuenta de cobro N.º {{ a.number }} · {{ a.status === 'PAID' ? 'Pagada' : 'Por cobrar' }}} @else {Hacer cuenta de cobro}</a>
+      }
       @if (wo.status === 'COMPLETED' && !wo.shotraContractCode && +(wo.chargedAmount ?? 0) > 0) {
         <button type="button" class="mg-btn mg-btn-sec mg-btn-block" disabled>
           <i class="bi bi-qr-code" aria-hidden="true"></i>Cobrar en línea · Próximamente</button>
