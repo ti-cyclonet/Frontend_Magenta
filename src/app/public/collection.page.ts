@@ -52,7 +52,9 @@ import { LoadingComponent } from '../shared/ui';
           @if (a.dueAt) { <p><strong>Pagar antes de:</strong> {{ a.dueAt | fecha }}</p> }
           @if (a.paymentInfo) { <h2>Datos para el pago</h2><p class="mg-pre">{{ a.paymentInfo }}</p> }
           @if (a.notVatResponsible) { <p class="mg-small">No soy responsable de IVA ni estoy obligado a expedir factura de venta.</p> }
-          <div class="sign">
+          <div class="sign" [class.signed]="a.issuer.signatureUrl">
+            @if (a.issuer.signatureUrl; as firma) { <img [src]="firma" [alt]="'Firma de ' + a.issuer.name" /> }
+            <div class="line"></div>
             <strong>{{ a.issuer.name }}</strong><br />{{ a.issuer.documentType }} {{ a.issuer.document }}
             @if (a.issuer.phone) { <br />{{ a.issuer.phone }} }
             @if (a.issuer.email) { <br />{{ a.issuer.email }} }
@@ -74,7 +76,10 @@ import { LoadingComponent } from '../shared/ui';
     .center { text-align: center; }
     .label { margin-top: 1rem !important; text-transform: uppercase; font-size: .85rem; letter-spacing: .06em; color: var(--mg-gris); }
     .amount { font: 700 1.75rem var(--mg-font-ui); }
-    .sign { margin-top: 3.5rem; padding-top: .5rem; border-top: 1px solid currentColor; max-width: 20rem; overflow-wrap: anywhere; }
+    .sign { margin-top: 3.5rem; max-width: 20rem; overflow-wrap: anywhere; break-inside: avoid; }
+    .signed { margin-top: 1.5rem; }
+    .sign img { display: block; max-width: 100%; max-height: 7rem; }
+    .line { border-top: 1px solid currentColor; margin-bottom: .5rem; }
   `],
 })
 export class PublicCollectionPage implements OnInit, OnDestroy {

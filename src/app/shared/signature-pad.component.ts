@@ -1,7 +1,7 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Input, OnDestroy, ViewChild, signal } from '@angular/core';
 
 /**
- * Firma del cliente con el dedo (o el mouse). Se exporta como PNG sobre fondo
+ * Firma con el dedo (del cliente, o del técnico en sus datos para cobrar) (o el mouse). Se exporta como PNG sobre fondo
  * blanco, para que se vea igual en el informe con tema claro u oscuro.
  */
 @Component({
@@ -9,13 +9,13 @@ import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, signal } fr
   standalone: true,
   template: `
     <div class="mg-sign">
-      <canvas #canvas aria-label="Recuadro para la firma del cliente. Firme con el dedo."
+      <canvas #canvas [attr.aria-label]="label"
               (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up($event)"
               (pointercancel)="up($event)" (pointerleave)="up($event)"></canvas>
       @if (!hasInk()) { <span class="mg-sign-hint" aria-hidden="true">Firme aquí</span> }
     </div>
     <div class="mg-sign-foot">
-      <span class="mg-small mg-muted">{{ hasInk() ? 'Firma lista.' : 'Pídale al cliente que firme con el dedo.' }}</span>
+      <span class="mg-small mg-muted">{{ hasInk() ? 'Firma lista.' : hint }}</span>
       @if (hasInk()) {
         <button type="button" class="mg-btn mg-btn-ghost mg-btn-sm" (click)="clear()">
           <i class="bi bi-eraser" aria-hidden="true"></i>Borrar firma</button>
@@ -25,6 +25,9 @@ import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, signal } fr
 })
 export class SignaturePadComponent implements AfterViewInit, OnDestroy {
   @ViewChild('canvas', { static: true }) private canvasRef!: ElementRef<HTMLCanvasElement>;
+
+  @Input() label = 'Recuadro para la firma del cliente. Firme con el dedo.';
+  @Input() hint = 'Pídale al cliente que firme con el dedo.';
 
   readonly hasInk = signal(false);
   private ctx: CanvasRenderingContext2D | null = null;

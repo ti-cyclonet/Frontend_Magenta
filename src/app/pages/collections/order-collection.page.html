@@ -85,8 +85,8 @@
             <label for="dueAt">Pagar antes de <span class="mg-muted">(opcional)</span></label>
             <input id="dueAt" class="mg-input" type="date" formControlName="dueAt" />
           </div>
-          <p class="mg-small mg-muted" style="margin:0">Le pagan en: {{ i.paymentInfo || 'sin definir' }}.
-            <a routerLink="/cuenta/datos-de-cobro" [queryParams]="{ orden: id }">Cambiar mis datos</a></p>
+          <p class="mg-small mg-muted" style="margin:0">Le pagan en: {{ i.paymentInfo || 'sin definir' }}. {{ i.signatureUrl ? 'Va con su firma.' : 'Va sin su firma.' }}
+            <a routerLink="/cuenta/datos-de-cobro" [queryParams]="{ orden: id }">{{ i.signatureUrl ? 'Cambiar mis datos' : 'Agregar mi firma o cambiar mis datos' }}</a></p>
           <mg-error [message]="error()" />
           <button type="submit" class="mg-btn" [disabled]="busy()">{{ busy() ? 'Creando…' : 'Hacer la cuenta de cobro' }}</button>
           <p class="mg-small mg-muted" style="margin:0">Es una cuenta de cobro, no una factura electrónica. No muestra sus costos ni la comisión.</p>

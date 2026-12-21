@@ -457,6 +457,15 @@ export class ApiService {
   saveIssuer(data: Record<string, unknown>) {
     return this.http.put<CollectionIssuer>(`${this.base}/collection-accounts/issuer`, data);
   }
+  /** Firma del técnico para sus cuentas de cobro (PNG). */
+  setIssuerSignature(png: Blob) {
+    const form = new FormData();
+    form.append('file', png, 'firma.png');
+    return this.http.put<CollectionIssuer>(`${this.base}/collection-accounts/issuer/signature`, form);
+  }
+  removeIssuerSignature() {
+    return this.http.delete<CollectionIssuer>(`${this.base}/collection-accounts/issuer/signature`);
+  }
   collectionAccounts(q: { status?: CollectionAccountStatus; take?: number } = {}) {
     return this.http.get<CollectionAccountList>(`${this.base}/collection-accounts`, { params: params(q) });
   }
