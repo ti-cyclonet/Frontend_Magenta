@@ -29,7 +29,7 @@
             Trabajo conseguido en Shotra@if (wo.shotraAgreedPrice != null) {<span> por {{ wo.shotraAgreedPrice | cop }}</span>}. Al terminarlo aquí, queda entregado en Shotra.
           }
         </p>
-      }
+      }
       <h2>{{ wo.title }}</h2>
       <p class="mg-muted">{{ kind[wo.kind] }}</p>
       @if (wo.description) { <p style="white-space:pre-line">{{ wo.description }}</p> }
@@ -253,6 +253,12 @@
         <div class="mg-total-row is-main"><span>Utilidad</span><span>{{ wo.totals.profit | cop }}</span></div>
         @if (isOpen()) { <p class="mg-small mg-muted" style="margin:.5rem 0 0">El valor cobrado y la comisión se registran al terminar la orden.</p> }
       </div>
+      @if (wo.status === 'COMPLETED' && !wo.shotraContractCode && +(wo.chargedAmount ?? 0) > 0) {
+        <button type="button" class="mg-btn mg-btn-sec mg-btn-block" disabled>
+          <i class="bi bi-qr-code" aria-hidden="true"></i>Cobrar en línea · Próximamente</button>
+        <p class="mg-small mg-muted" style="text-align:center;margin-top:.25rem">
+          Pronto podrá cobrarle con Mercado Pago. <a routerLink="/cuenta/pagos-en-linea">¿Cómo funcionará?</a></p>
+      }
     }
   } @else if (loading()) {
     <mg-loading />
