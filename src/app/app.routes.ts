@@ -60,6 +60,7 @@ export const routes: Routes = [
 
       { path: 'cuenta', title: 'Mi cuenta · Magenta', loadComponent: () => import('./pages/account/account.page').then((m) => m.AccountPage) },
       { path: 'indicadores', title: 'Indicadores · Magenta', loadComponent: () => import('./pages/indicators.page').then((m) => m.IndicatorsPage) },
+      { path: 'cuenta/pagos-en-linea', title: 'Pagos en línea · Magenta', loadComponent: () => import('./pages/account/online-payments.page').then((m) => m.OnlinePaymentsPage) },
       { path: 'cuenta/precios', title: 'Mis precios · Magenta', loadComponent: () => import('./pages/account/prices.page').then((m) => m.PricesPage) },
       { path: 'cuenta/comision', title: 'Estado de cuenta · Magenta', loadComponent: () => import('./pages/account/statement.page').then((m) => m.StatementPage) },
     ],
