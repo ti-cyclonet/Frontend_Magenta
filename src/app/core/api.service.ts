@@ -8,6 +8,7 @@ import {
   Client, ClientDetail, CostKind, Equipment, EquipmentDetail, EquipmentStatus, EquipmentType, MonthSummary,
   EvidenceStage, Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderEvidence, WorkOrderKind,
   WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan, Indicators, PlanVisit, CollectionAccount,
+  Team, TeamInvitation,
   CollectionAccountList, CollectionAccountStatus, CollectionIssuer, PublicCollectionAccount,
 } from './models';
 
@@ -66,6 +67,9 @@ export interface WorkOrderInput {
   scheduledAt?: string;
   durationMinutes?: number;
   address?: string;
+  /** Empresa: técnico de su equipo (solo al crear; después, assign). */
+  assignedTechnicianId?: string;
+  agreedAmount?: number | null;
   checklist?: Record<string, unknown>;
   findings?: string;
   recommendations?: string;
@@ -104,6 +108,39 @@ export class ApiService {
   }
   updateMe(data: { displayName?: string; phone?: string | null; city?: string | null }) {
     return this.http.patch<Technician>(`${this.base}/technicians/me`, data);
+  }
+
+  // Equipo de trabajo (necesita señal)
+  team() {
+    return this.http.get<Team>(`${this.base}/team`);
+  }
+  saveTeam(name: string) {
+    return this.http.put<Team>(`${this.base}/team`, { name });
+  }
+  closeTeam() {
+    return this.http.delete<Team>(`${this.base}/team`);
+  }
+  inviteTechnician(id: string, note?: string) {
+    return this.http.post<TeamInvitation>(`${this.base}/team/invitations`, { id, note });
+  }
+  revokeInvitation(id: string) {
+    return this.http.delete<{ revoked: boolean }>(`${this.base}/team/invitations/${id}`);
+  }
+  removeTeamMember(technicianId: string) {
+    return this.http.delete<Team>(`${this.base}/team/members/${technicianId}`);
+  }
+  leaveTeam() {
+    return this.http.post<Team>(`${this.base}/team/leave`, {});
+  }
+  joinTeam(token: string) {
+    return this.http.post<Team>(`${this.base}/team/join`, { token });
+  }
+  invitation(token: string) {
+    return this.http.get<{ companyName: string; expiresAt: string }>(`${this.base}/public/team-invitations/${encodeURIComponent(token)}`);
+  }
+  /** Asigna la orden a un técnico del equipo; null la deja sin asignar. */
+  assign(workOrderId: string, technicianId: string | null) {
+    return this.http.put<WorkOrderDetail>(`${this.base}/work-orders/${workOrderId}/assignment`, { technicianId });
   }
 
   // Informe para el cliente (enlace público, sin el valor cobrado)
@@ -257,7 +294,12 @@ export class ApiService {
         const types = (await this.offline.readCache<EquipmentType[]>(`${this.base}/equipment-types`)) ?? [];
         const eqType = eqDetail?.type ?? types.find((t) => t.id === eqList?.typeId);
         const now = new Date().toISOString();
+        const member = input.assignedTechnicianId
+          ? (await this.offline.readCache<Team>(`${this.base}/team`))?.members.find((m) => m.id === input.assignedTechnicianId)
+          : undefined;
         const wo = {
+          role: 'OWNER', agreedAmount: input.agreedAmount ?? null,
+          assignedTechnician: member ? { id: member.id, displayName: member.displayName, phone: member.phone } : null,
           id: input.id, code: 'Por enviar', clientId: input.clientId!, equipmentId: input.equipmentId ?? null, kind: input.kind ?? 'CORRECTIVE',
           source: 'DIRECT', shotraContractCode: null, title: input.title!, description: input.description ?? null,
           scheduledAt: input.scheduledAt ?? null, durationMinutes: input.durationMinutes ?? null, address: input.address ?? client?.address ?? null,
@@ -340,7 +382,7 @@ export class ApiService {
             if (body.nextMaintenanceAt) wo.equipment.nextMaintenanceAt = body.nextMaintenanceAt;
           }
           // La comisión la calcula el servidor al recibir el cierre.
-          wo.totals = { ...wo.totals, revenue: body.chargedAmount, profit: body.chargedAmount - wo.totals.costs - wo.totals.commission };
+          if (wo.totals) wo.totals = { ...wo.totals, revenue: body.chargedAmount, profit: body.chargedAmount - wo.totals.costs - wo.totals.commission };
         })) as WorkOrder,
     );
   }
@@ -354,7 +396,7 @@ export class ApiService {
         await this.offline.patchWorkOrder(id, (wo) => {
           if (wo.costs.some((c) => c.id === cost.id)) return;
           wo.costs = [...wo.costs, cost];
-          wo.totals = { ...wo.totals, costs: wo.totals.costs + cost.total, profit: wo.totals.profit - cost.total };
+          if (wo.totals) wo.totals = { ...wo.totals, costs: wo.totals.costs + cost.total, profit: wo.totals.profit - cost.total };
         });
         return cost;
       },
@@ -366,7 +408,7 @@ export class ApiService {
         const c = wo.costs.find((x) => x.id === costId);
         if (!c) return;
         wo.costs = wo.costs.filter((x) => x.id !== costId);
-        wo.totals = { ...wo.totals, costs: wo.totals.costs - c.total, profit: wo.totals.profit + c.total };
+        if (wo.totals) wo.totals = { ...wo.totals, costs: wo.totals.costs - c.total, profit: wo.totals.profit + c.total };
       });
     return from(
       (async () => {

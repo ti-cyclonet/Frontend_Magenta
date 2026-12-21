@@ -1,4 +1,4 @@
-import { ChargeStatus, CostKind, EquipmentStatus, WorkOrderKind, WorkOrderStatus } from './models';
+import { ChargeStatus, CostKind, EquipmentStatus, WorkOrder, WorkOrderKind, WorkOrderStatus } from './models';
 
 /**
  * Textos e íconos de los estados. El color nunca va solo (marca, sección 4):
@@ -68,4 +68,9 @@ export function collectionTone(a: { status: 'ISSUED' | 'PAID' | 'VOIDED'; dueAt:
   // dueAt es el mediodía del último día para pagar: vence al terminar ese día.
   if (a.dueAt && new Date(a.dueAt).getTime() + 12 * 3600_000 <= Date.now()) return { label: 'Vencida', icon: 'bi-exclamation-triangle', tone: 'error' };
   return { label: 'Por cobrar', icon: 'bi-hourglass-split', tone: 'alerta' };
+}
+
+/** Con equipo de trabajo: el técnico ve de qué empresa es la orden; la empresa, a quién se la asignó. */
+export function teamLabel(wo: Pick<WorkOrder, 'role' | 'company' | 'assignedTechnician'>): string | null {
+  return wo.role === 'ASSIGNEE' ? (wo.company?.name ?? 'Empresa') : (wo.assignedTechnician?.displayName ?? null);
 }

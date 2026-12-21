@@ -23,6 +23,12 @@ export const routes: Routes = [
     title: 'Activar Magenta · Magenta',
     loadComponent: () => import('./auth/activate.page').then((m) => m.ActivatePage),
   },
+  // Invitación al equipo de una empresa: se ve sin sesión.
+  {
+    path: 'invitacion/:token',
+    title: 'Invitación · Magenta',
+    loadComponent: () => import('./public/invitation.page').then((m) => m.InvitationPage),
+  },
   // Informe del trabajo para el cliente del técnico: público, por enlace.
   {
     path: 'informe/:token',
@@ -71,6 +77,7 @@ export const routes: Routes = [
       { path: 'cuenta/pagos-en-linea', title: 'Pagos en línea · Magenta', loadComponent: () => import('./pages/account/online-payments.page').then((m) => m.OnlinePaymentsPage) },
       { path: 'cuenta/cobros', title: 'Cuentas de cobro · Magenta', loadComponent: () => import('./pages/collections/list.page').then((m) => m.CollectionsPage) },
       { path: 'cuenta/datos-de-cobro', title: 'Datos para cobrar · Magenta', loadComponent: () => import('./pages/collections/issuer.page').then((m) => m.IssuerPage) },
+      { path: 'cuenta/equipo', title: 'Equipo de trabajo · Magenta', loadComponent: () => import('./pages/team/team.page').then((m) => m.TeamPage) },
       { path: 'cuenta/precios', title: 'Mis precios · Magenta', loadComponent: () => import('./pages/account/prices.page').then((m) => m.PricesPage) },
       { path: 'cuenta/comision', title: 'Estado de cuenta · Magenta', loadComponent: () => import('./pages/account/statement.page').then((m) => m.StatementPage) },
     ],

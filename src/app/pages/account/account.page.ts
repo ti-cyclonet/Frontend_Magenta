@@ -76,6 +76,14 @@ import { OfflineService } from '../../core/offline/offline.service';
           </a>
         </li>
         <li>
+          <a class="mg-item" routerLink="/cuenta/equipo">
+            <span class="mg-item-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+            <span class="mg-item-body"><span class="mg-item-title">Equipo de trabajo</span>
+              <span class="mg-item-sub">{{ profile.technician()?.teamName || 'Invite técnicos y asígneles órdenes' }}</span></span>
+            <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
+          </a>
+        </li>
+        <li>
           <a class="mg-item" routerLink="/cuenta/cobros">
             <span class="mg-item-icon"><i class="bi bi-cash-coin" aria-hidden="true"></i></span>
             <span class="mg-item-body"><span class="mg-item-title">Cuentas de cobro</span>
