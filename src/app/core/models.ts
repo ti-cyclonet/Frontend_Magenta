@@ -212,6 +212,7 @@ export interface CollectionIssuer {
   billingAddress: string | null;
   paymentInfo: string | null;
   notVatResponsible: boolean;
+  signatureUrl: string | null;
   nextNumber: number;
   complete: boolean;
 }
@@ -245,7 +246,7 @@ export interface PublicCollectionAccount {
   dueAt: string | null;
   status: CollectionAccountStatus;
   paidAt: string | null;
-  issuer: { name: string; documentType: string; document: string; phone: string | null; email: string | null; address: string | null; city: string | null };
+  issuer: { name: string; documentType: string; document: string; phone: string | null; email: string | null; address: string | null; city: string | null; signatureUrl: string | null };
   client: { name: string; document: string | null; address: string | null };
   concept: string;
   amount: number;

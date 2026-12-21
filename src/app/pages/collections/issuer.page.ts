@@ -1,10 +1,11 @@
-import { Component, Input, OnInit, inject, signal } from '@angular/core';
+import { Component, Input, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { DOCUMENT_TYPE, entries } from '../../core/labels';
+import { SignaturePadComponent } from '../../shared/signature-pad.component';
 import { ErrorComponent, LoadingComponent } from '../../shared/ui';
 
 /**
@@ -14,7 +15,7 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
 @Component({
   selector: 'mg-issuer',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, ErrorComponent, LoadingComponent],
+  imports: [ReactiveFormsModule, RouterLink, SignaturePadComponent, ErrorComponent, LoadingComponent],
   template: `
     <div class="mg-page">
       <div class="mg-page-head">
@@ -57,6 +58,22 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
           </label>
           <span class="mg-hint mg-small mg-muted">Agrega esa nota a la cuenta. Márquelo solo si es su caso; está en su RUT o se lo confirma su contador.</span>
           <div class="mg-field">
+            <span class="mg-label">Su firma <span class="mg-muted">(opcional)</span></span>
+            @if (signatureUrl() && !resign()) {
+              <img class="mg-signature" [src]="signatureUrl()" alt="Su firma" />
+              <div class="mg-actions">
+                <button type="button" class="mg-btn mg-btn-sec mg-btn-sm" [disabled]="busy()" (click)="resign.set(true)"><i class="bi bi-pen" aria-hidden="true"></i>Cambiar firma</button>
+                <button type="button" class="mg-btn mg-btn-ghost mg-btn-sm" [disabled]="busy()" (click)="removeSignature()"><i class="bi bi-trash" aria-hidden="true"></i>Quitar</button>
+              </div>
+            } @else {
+              <mg-signature-pad label="Recuadro para su firma. Firme con el dedo." hint="Firme una vez: saldrá en las cuentas que haga desde ahora." />
+              @if (signatureUrl()) {
+                <button type="button" class="mg-btn mg-btn-ghost mg-btn-sm" (click)="resign.set(false)">Dejar la firma que tengo</button>
+              }
+            }
+            <span class="mg-hint">La verá quien tenga el enlace de la cuenta de cobro.</span>
+          </div>
+          <div class="mg-field">
             <label for="nextNumber">Próximo número</label>
             <input id="nextNumber" class="mg-input" type="number" inputmode="numeric" min="1" formControlName="nextNumber" />
             <span class="mg-hint">Si ya lleva un consecutivo, escriba el que sigue. Después sube solo.</span>
@@ -84,6 +101,10 @@ export class IssuerPage implements OnInit {
   readonly busy = signal(false);
   readonly saved = signal(false);
   readonly error = signal<string | null>(null);
+  readonly signatureUrl = signal<string | null>(null);
+  /** Está haciendo una firma nueva en vez de la guardada. */
+  readonly resign = signal(false);
+  @ViewChild(SignaturePadComponent) private pad?: SignaturePadComponent;
   private loadedNumber = 1;
 
   readonly form = this.fb.nonNullable.group({
@@ -104,6 +125,7 @@ export class IssuerPage implements OnInit {
     this.api.issuer().subscribe({
       next: (i) => {
         this.loadedNumber = i.nextNumber;
+        this.signatureUrl.set(i.signatureUrl);
         this.form.setValue({
           legalName: i.legalName ?? '', documentType: i.documentType ?? 'CC', documentNumber: i.documentNumber ?? '',
           billingAddress: i.billingAddress ?? '', paymentInfo: i.paymentInfo ?? '', notVatResponsible: i.notVatResponsible, nextNumber: i.nextNumber,
@@ -132,20 +154,47 @@ export class IssuerPage implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     try {
+      // Se toma antes de guardar: si gira el teléfono, el recuadro se borra.
+      const signature = (await this.pad?.toPng()) ?? null;
       const { nextNumber, ...data } = this.form.getRawValue();
       // El consecutivo solo se envía si lo cambió: pudo avanzar en otro teléfono.
       const res = await firstValueFrom(
         this.api.saveIssuer({ ...data, ...(Number(nextNumber) !== this.loadedNumber ? { nextNumber: Number(nextNumber) } : {}) }),
       );
+      this.loadedNumber = res.nextNumber;
+      this.form.patchValue({ nextNumber: res.nextNumber });
+      if (signature) {
+        try {
+          this.signatureUrl.set((await firstValueFrom(this.api.setIssuerSignature(signature))).signatureUrl);
+          this.resign.set(false);
+        } catch (err) {
+          this.error.set(`Guardamos sus datos, pero no la firma. ${errorMessage(err, 'Intente de nuevo.')}`);
+          return;
+        }
+      }
       if (this.orden) {
         await this.router.navigate(['/ordenes', this.orden, 'cobro']);
         return;
       }
-      this.loadedNumber = res.nextNumber;
-      this.form.patchValue({ nextNumber: res.nextNumber });
       this.saved.set(true);
     } catch (err) {
       this.error.set(errorMessage(err, 'No se pudo guardar. Intente de nuevo.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async removeSignature() {
+    if (!confirm('¿Desea quitar su firma? Las cuentas de cobro que ya hizo la conservan.')) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.saved.set(false);
+    try {
+      await firstValueFrom(this.api.removeIssuerSignature());
+      this.signatureUrl.set(null);
+      this.resign.set(false);
+    } catch (err) {
+      this.error.set(errorMessage(err, 'No se pudo quitar la firma. Intente de nuevo.'));
     } finally {
       this.busy.set(false);
     }
