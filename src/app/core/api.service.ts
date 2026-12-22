@@ -202,7 +202,7 @@ export class ApiService {
   }
 
   // Mantenimiento recurrente del equipo
-  savePlan(equipmentId: string, data: Omit<MaintenancePlan, 'id' | 'equipmentId' | 'title' | 'durationMinutes'> & { title?: string; durationMinutes?: number }) {
+  savePlan(equipmentId: string, data: Omit<MaintenancePlan, 'id' | 'equipmentId' | 'title' | 'durationMinutes' | 'assignedTechnician'> & { title?: string; durationMinutes?: number; assignedTechnicianId?: string | null }) {
     return this.http.put<MaintenancePlan>(`${this.base}/equipment/${equipmentId}/plan`, data);
   }
   deletePlan(equipmentId: string) {

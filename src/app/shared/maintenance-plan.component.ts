@@ -1,11 +1,12 @@
-import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, Output, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { NoticeService } from '../core/notice.service';
 import { errorMessage } from '../core/errors';
 import { FechaPipe, dateTimeInputToIso, isoToDateTimeInput } from '../core/format';
-import { MaintenancePlan } from '../core/models';
+import { MaintenancePlan, TeamMember } from '../core/models';
+import { ProfileStore } from '../core/profile.store';
 import { ErrorComponent } from './ui';
 
 const DURATIONS = [
@@ -62,6 +63,19 @@ const LEADS = [
           <label for="plan-title">Título de la orden <span class="mg-muted">(opcional)</span></label>
           <input id="plan-title" class="mg-input" name="title" maxlength="160" [(ngModel)]="title" [placeholder]="'Mantenimiento preventivo: ' + equipmentName" />
         </div>
+        @if (isCompany() && members(); as team) {
+          @if (team.length || who) {
+            <div class="mg-field">
+              <label for="plan-who">¿Quién lo hace?</label>
+              <select id="plan-who" class="mg-select" name="who" [(ngModel)]="who">
+                <option value="">Sin asignar</option>
+                <option [value]="me()">Lo hago yo</option>
+                @for (m of team; track m.id) { <option [value]="m.id">{{ m.displayName }}</option> }
+              </select>
+              <span class="mg-hint">Cada orden nueva le llega ya asignada. Las que ya se crearon no cambian.</span>
+            </div>
+          }
+        }
         <mg-error [message]="error()" />
         <div class="mg-actions" style="margin-top:0">
           <button type="button" class="mg-btn mg-btn-ghost" (click)="editing.set(false); error.set(null)">Cancelar</button>
@@ -76,6 +90,7 @@ const LEADS = [
         <dl class="mg-dl" style="margin-top:.5rem">
           <dt>Próxima visita</dt><dd>{{ p.nextDueAt | fecha: 'completa' }}</dd>
           <dt>Orden</dt><dd>{{ p.leadDays ? 'Se crea ' + p.leadDays + (p.leadDays === 1 ? ' día' : ' días') + ' antes' : 'Se crea el mismo día' }}</dd>
+          @if (isCompany()) { <dt>Técnico</dt><dd>{{ whoLabel(p) }}</dd> }
         </dl>
         <mg-error [message]="error()" />
         <div class="mg-actions">
@@ -102,6 +117,7 @@ const LEADS = [
 export class MaintenancePlanComponent {
   private api = inject(ApiService);
   private notice = inject(NoticeService);
+  private profile = inject(ProfileStore);
 
   @Input({ required: true }) equipmentId!: string;
   @Input() equipmentName = '';
@@ -117,6 +133,10 @@ export class MaintenancePlanComponent {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly confirmRemove = signal(false);
+  readonly isCompany = computed(() => !!this.profile.technician()?.teamName);
+  readonly me = computed(() => this.profile.technician()?.id ?? '');
+  /** El equipo de trabajo; null hasta que carga: sin él no se ofrece ni se cambia el técnico. */
+  readonly members = signal<TeamMember[] | null>(null);
 
   every = 3;
   unit: 'WEEKS' | 'MONTHS' = 'MONTHS';
@@ -124,6 +144,11 @@ export class MaintenancePlanComponent {
   duration = 60;
   lead = 7;
   title = '';
+  who = '';
+
+  whoLabel(p: MaintenancePlan) {
+    return !p.assignedTechnician ? 'Sin asignar' : p.assignedTechnician.id === this.me() ? 'Usted' : p.assignedTechnician.displayName;
+  }
 
   unitLabel(p: MaintenancePlan) {
     return p.unit === 'WEEKS' ? (p.every === 1 ? 'semana' : 'semanas') : p.every === 1 ? 'mes' : 'meses';
@@ -136,6 +161,9 @@ export class MaintenancePlanComponent {
     this.duration = p?.durationMinutes ?? 60;
     this.lead = p?.leadDays ?? 7;
     this.title = p?.title ?? '';
+    this.who = p?.assignedTechnician?.id ?? '';
+    this.members.set(null);
+    if (this.isCompany()) this.api.team().subscribe({ next: (t) => this.members.set(t.members), error: () => undefined });
     const base = p?.nextDueAt ?? (this.suggestedDate && new Date(this.suggestedDate).getTime() > Date.now() ? this.suggestedDate : null);
     // Sin fecha: en un mes, a las 9:00 a. m.
     this.next = base ? isoToDateTimeInput(base) : isoToDateTimeInput(new Date(Date.now() + 30 * 86_400_000).toISOString()).slice(0, 11) + '09:00';
@@ -154,6 +182,7 @@ export class MaintenancePlanComponent {
       await firstValueFrom(this.api.savePlan(this.equipmentId, {
         every, unit: this.unit, nextDueAt: iso, leadDays: this.lead, active: this.plan?.active ?? true,
         durationMinutes: this.duration || undefined, title: this.title.trim() || undefined,
+        assignedTechnicianId: this.isCompany() && this.members() ? this.who || null : undefined,
       }));
       this.editing.set(false);
       this.changed.emit();
