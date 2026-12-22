@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from } from 'rxjs';
+import { UNASSIGNED } from './labels';
 import { environment } from '../../environments/environment';
 import { newId } from './format';
 import { OfflineService } from './offline/offline.service';
@@ -190,8 +191,9 @@ export class ApiService {
     return this.http.post<{ score: number; comment: string | null; ratedAt: string }>(`${this.base}/public/reports/${encodeURIComponent(token)}/rating`, data);
   }
 
-  indicators(months = 6) {
-    return this.http.get<Indicators>(`${this.base}/indicators`, { params: params({ months }) });
+  /** `technicianId`: la empresa ve solo lo de una persona de su equipo. */
+  indicators(months = 6, technicianId?: string) {
+    return this.http.get<Indicators>(`${this.base}/indicators`, { params: params({ months, technicianId }) });
   }
 
   /** Visitas futuras de los mantenimientos recurrentes en [from, to). */
@@ -299,7 +301,7 @@ export class ApiService {
   }
 
   // Órdenes de trabajo
-  workOrders(q: { status?: WorkOrderStatus; clientId?: string; equipmentId?: string; from?: string; to?: string; take?: number; skip?: number } = {}) {
+  workOrders(q: { status?: WorkOrderStatus; clientId?: string; equipmentId?: string; assignee?: string; from?: string; to?: string; take?: number; skip?: number } = {}) {
     return this.http.get<WorkOrder[]>(`${this.base}/work-orders`, { params: params(q) });
   }
   summary(period: string) {
@@ -330,9 +332,12 @@ export class ApiService {
         const member = input.assignedTechnicianId
           ? (await this.offline.readCache<Team>(`${this.base}/team`))?.members.find((m) => m.id === input.assignedTechnicianId)
           : undefined;
+        const me = await this.offline.readCache<Technician>(`${this.base}/technicians/me`);
+        const self = !!me?.teamName && input.assignedTechnicianId === me.id;
         const wo = {
+          technicianId: me?.id, unassigned: !!me?.teamName && !input.assignedTechnicianId,
           role: 'OWNER', agreedAmount: input.agreedAmount ?? null,
-          assignedTechnician: member ? { id: member.id, displayName: member.displayName, phone: member.phone } : null,
+          assignedTechnician: member ? { id: member.id, displayName: member.displayName, phone: member.phone } : self ? { id: me!.id, displayName: me!.displayName, phone: null } : null,
           id: input.id, code: 'Por enviar', clientId: input.clientId!, equipmentId: input.equipmentId ?? null, kind: input.kind ?? 'CORRECTIVE',
           source: 'DIRECT', shotraContractCode: null, title: input.title!, description: input.description ?? null,
           scheduledAt: input.scheduledAt ?? null, durationMinutes: input.durationMinutes ?? null, address: input.address ?? client?.address ?? null,
@@ -351,6 +356,8 @@ export class ApiService {
           if (q.get('status') && q.get('status') !== 'SCHEDULED') return false;
           if (q.get('clientId') && q.get('clientId') !== wo.clientId) return false;
           if (q.get('equipmentId') && q.get('equipmentId') !== wo.equipmentId) return false;
+          const who = q.get('assignee');
+          if (who && who !== (input.assignedTechnicianId ?? (wo.unassigned ? UNASSIGNED : me?.id))) return false;
           if (q.get('from') || q.get('to')) return !!at && (!q.get('from') || at >= q.get('from')!) && (!q.get('to') || at < q.get('to')!);
           return !q.get('skip') || q.get('skip') === '0';
         }, (l, q) => {
@@ -388,6 +395,7 @@ export class ApiService {
       async () =>
         (await this.offline.patchWorkOrder(id, (wo) => {
           wo.status = status;
+          if (status !== 'ON_HOLD') wo.unassigned = false;
           if (status === 'IN_PROGRESS' && !wo.startedAt) wo.startedAt = at;
           if (status === 'CANCELLED') Object.assign(wo, { cancelledAt: at, cancelReason: reason ?? null });
         })) as WorkOrder,
@@ -402,6 +410,7 @@ export class ApiService {
         (await this.offline.patchWorkOrder(id, (wo) => {
           Object.assign(wo, {
             status: 'COMPLETED',
+            unassigned: false,
             completedAt: body.completedAt,
             startedAt: wo.startedAt ?? body.completedAt,
             checklist: { ...wo.checklist, ...(body.checklist ?? {}) },

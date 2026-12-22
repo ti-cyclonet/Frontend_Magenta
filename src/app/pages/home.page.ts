@@ -23,6 +23,16 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
       @if (loading()) {
         <mg-loading />
       } @else {
+        @if (summary()?.unassignedCount; as n) {
+          <a class="mg-item" routerLink="/ordenes" [queryParams]="{ tecnico: 'none' }">
+            <span class="mg-item-icon"><i class="bi bi-person-plus" aria-hidden="true"></i></span>
+            <span class="mg-item-body">
+              <span class="mg-item-title">{{ n === 1 ? '1 orden sin asignar' : n + ' órdenes sin asignar' }}</span>
+              <span class="mg-item-sub">Toque para repartirlas entre su equipo.</span>
+            </span>
+            <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
+          </a>
+        }
         <div class="mg-section"><h2>Hoy</h2><a routerLink="/ordenes" class="mg-small">Ver todas</a></div>
         @if (agenda().length) {
           <ul class="mg-list">

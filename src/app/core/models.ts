@@ -270,6 +270,10 @@ export interface WorkOrder {
   /** ASSIGNEE: la orden es de una empresa que se la asignó. */
   role?: 'OWNER' | 'ASSIGNEE';
   company?: { name: string | null; phone: string | null } | null;
+  /** Dueño de la orden: el técnico independiente o la empresa. */
+  technicianId?: string;
+  /** Empresa: abierta y sin técnico. */
+  unassigned?: boolean;
   assignedTechnician?: { id: string; displayName: string; phone: string | null } | null;
   currency: string;
   /** Creada por un mantenimiento recurrente. */
@@ -377,6 +381,8 @@ export interface MonthSummary {
   period: string;
   completedCount: number;
   openCount: number;
+  /** Empresa: órdenes abiertas que nadie tiene. */
+  unassignedCount?: number;
   revenue: number;
   costs: number;
   commission: number;
@@ -461,4 +467,19 @@ export interface Indicators {
   open: number;
   overdue: number;
   rating: { average: number | null; count: number };
+  /** Empresa, sin filtrar por persona: cómo va cada una. */
+  team?: TeamIndicator[] | null;
+}
+
+export interface TeamIndicator {
+  id: string;
+  name: string;
+  self: boolean;
+  active: boolean;
+  completed: number;
+  revenue: number;
+  pay: number;
+  profit: number;
+  onTimeRate: number | null;
+  rating: number | null;
 }

@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { FechaPipe } from '../../core/format';
-import { WORK_ORDER_STATUS, teamLabel } from '../../core/labels';
+import { UNASSIGNED, WORK_ORDER_STATUS, teamLabel } from '../../core/labels';
 import { PlanVisit, WorkOrder } from '../../core/models';
 import { catchError, forkJoin, of } from 'rxjs';
 
@@ -21,6 +21,8 @@ function visitItem(v: PlanVisit): AgendaItem {
   } as AgendaItem;
 }
 import { RefreshService } from '../../core/refresh.service';
+import { ProfileStore } from '../../core/profile.store';
+import { TechnicianFilterComponent } from '../../shared/technician-filter.component';
 import { BadgeComponent, ErrorComponent } from '../../shared/ui';
 import {
   DayKey, addDays, addMonths, dateTimeInput, dayNumber, dayOf, labelDay, labelHour, labelMonth, labelShortDay, labelWeek,
@@ -43,7 +45,7 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 @Component({
   selector: 'mg-agenda',
   standalone: true,
-  imports: [RouterLink, FechaPipe, BadgeComponent, ErrorComponent],
+  imports: [RouterLink, FechaPipe, BadgeComponent, ErrorComponent, TechnicianFilterComponent],
   template: `
     <div class="mg-page mg-agenda">
       <div class="mg-page-head"><h1>Agenda</h1></div>
@@ -62,6 +64,8 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
           @if (loading()) { <span class="mg-spinner" role="status" aria-label="Cargando"></span> }
         </div>
       </div>
+
+      <mg-technician-filter [value]="who()" (changed)="setWho($event)" />
 
       <mg-error [message]="error()" />
 
@@ -103,7 +107,7 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
                   <span class="mg-ev-time">{{ wo.scheduledAt | fecha: 'hora' }}</span>
                   <span class="mg-ev-main">
                     <span class="mg-ev-title">{{ wo.title }}</span>
-                    <span class="mg-ev-sub">{{ wo.client?.name }}@if (team(wo); as t) { · {{ t }} }</span>
+                    <span class="mg-ev-sub">@if (team(wo); as t) { {{ t }} · }{{ wo.client?.name }}</span>
                   </span>
                   @if (wo.planned) {
                     <span class="mg-badge mg-badge-azul"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Planeada</span>
@@ -146,7 +150,7 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
                      [attr.aria-label]="(p.item.scheduledAt | fecha: 'hora') + ', ' + p.item.title + ', ' + (p.item.client?.name ?? '') + ', ' + (team(p.item) ? team(p.item) + ', ' : '') + (p.item.planned ? 'visita planeada' : status[p.item.status].label)">
                     <span class="mg-ev-time">{{ p.item.scheduledAt | fecha: 'hora' }}</span>
                     <span class="mg-ev-title">{{ p.item.title }}</span>
-                    @if (height(p.start, p.end) > 50) { <span class="mg-ev-sub">{{ p.item.client?.name }}@if (team(p.item); as t) { · {{ t }} }</span> }
+                    @if (height(p.start, p.end) > 50) { <span class="mg-ev-sub">@if (team(p.item); as t) { {{ t }} · }{{ p.item.client?.name }}</span> }
                   </a>
                 }
                 @if (d === todayKey() && nowMin() >= hours().from * 60 && nowMin() <= hours().to * 60) {
@@ -156,8 +160,8 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
             }
           </div>
         </div>
-        @if (!loading() && !items().length) {
-          <p class="mg-small mg-muted" style="margin-top:.75rem">No hay trabajos programados {{ mode() === 'dia' ? 'este día' : 'esta semana' }}. Toque una hora para agregar uno.</p>
+        @if (!loading() && !visible().length) {
+          <p class="mg-small mg-muted" style="margin-top:.75rem">No hay trabajos {{ who() === none ? 'sin asignar' : 'programados' }} {{ mode() === 'dia' ? 'este día' : 'esta semana' }}. Toque una hora para agregar uno.</p>
         }
       }
     </div>
@@ -169,9 +173,16 @@ export class AgendaPage implements OnInit, OnDestroy {
   private router = inject(Router);
   private zone = inject(NgZone);
   private refresh = inject(RefreshService);
+  private profile = inject(ProfileStore);
+  readonly none = UNASSIGNED;
+  readonly who = signal('');
 
   @Input() set vista(v: string | undefined) {
     if (v === 'dia' || v === 'semana' || v === 'mes') this.mode.set(v);
+  }
+  /** Empresa: id de un técnico o "none" (sin asignar). */
+  @Input() set tecnico(v: string | undefined) {
+    this.who.set(v ?? '');
   }
   @Input() set fecha(v: string | undefined) {
     if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) this.anchor.set(v);
@@ -212,9 +223,21 @@ export class AgendaPage implements OnInit, OnDestroy {
   readonly stepLabel = computed(() => ({ dia: 'el día', semana: 'la semana', mes: 'el mes' })[this.mode()]);
   readonly showsToday = computed(() => this.days().includes(this.todayKey()) && (this.mode() !== 'mes' || sameMonth(this.anchor(), this.todayKey())));
 
+  /** Lo del técnico elegido. Las visitas planeadas aún no tienen técnico: solo salen en «Todos». */
+  readonly visible = computed(() => {
+    const who = this.who();
+    if (!who) return this.items();
+    const me = this.profile.technician()?.id;
+    return this.items().filter((wo) => {
+      if (wo.planned || wo.role === 'ASSIGNEE') return false;
+      if (who === UNASSIGNED) return !!wo.unassigned;
+      return who === me ? !wo.unassigned && (!wo.assignedTechnician || wo.assignedTechnician.id === me) : wo.assignedTechnician?.id === who;
+    });
+  });
+
   private readonly byDay = computed(() => {
     const map = new Map<DayKey, AgendaItem[]>();
-    for (const wo of this.items()) {
+    for (const wo of this.visible()) {
       if (!wo.scheduledAt) continue;
       const k = dayOf(wo.scheduledAt);
       map.set(k, [...(map.get(k) ?? []), wo]);
@@ -289,7 +312,8 @@ export class AgendaPage implements OnInit, OnDestroy {
     if (!silent) this.error.set(null);
     const range = { from: startIso(from), to: startIso(to) };
     forkJoin({
-      orders: this.api.workOrders({ ...range, take: 200 }),
+      // Sin `take`: el servidor manda el rango completo.
+      orders: this.api.workOrders(range),
       // Si las visitas no cargan (p. ej. sin señal y nunca vistas), la agenda sigue con las órdenes.
       visits: this.api.planVisits(range.from, range.to).pipe(catchError(() => of([] as PlanVisit[]))),
     }).subscribe({
@@ -307,7 +331,7 @@ export class AgendaPage implements OnInit, OnDestroy {
   }
 
   private sync() {
-    void this.router.navigate([], { queryParams: { vista: this.mode(), fecha: this.anchor() }, replaceUrl: true });
+    void this.router.navigate([], { queryParams: { vista: this.mode(), fecha: this.anchor(), tecnico: this.who() || null }, replaceUrl: true });
   }
 
   setMode(m: Mode) {
@@ -317,6 +341,11 @@ export class AgendaPage implements OnInit, OnDestroy {
     } catch {
       /* sin almacenamiento */
     }
+    this.sync();
+  }
+
+  setWho(v: string) {
+    this.who.set(v);
     this.sync();
   }
 
@@ -343,7 +372,7 @@ export class AgendaPage implements OnInit, OnDestroy {
   }
 
   newAt(d: DayKey, h: number) {
-    void this.router.navigate(['/ordenes/nueva'], { queryParams: { fecha: dateTimeInput(d, h) } });
+    void this.router.navigate(['/ordenes/nueva'], { queryParams: { fecha: dateTimeInput(d, h), tecnico: this.who() || null } });
   }
 
   of(d: DayKey): AgendaItem[] {

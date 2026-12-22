@@ -115,7 +115,8 @@ const DURATIONS = [
               <div class="mg-field">
                 <label for="assigned">¿Quién la hace?</label>
                 <select id="assigned" class="mg-select" formControlName="assignedTechnicianId">
-                  <option value="">Yo, o sin asignar</option>
+                  <option value="">Sin asignar</option>
+                  <option [value]="me()">La hago yo</option>
                   @for (m of members(); track m.id) { <option [value]="m.id">{{ m.displayName }}</option> }
                 </select>
               </div>
@@ -149,6 +150,8 @@ export class WorkOrderFormPage implements OnInit {
   @Input() equipo?: string;
   /** Fecha y hora sugeridas (desde la agenda): AAAA-MM-DDTHH:mm. */
   @Input() fecha?: string;
+  /** Técnico sugerido (desde la agenda o la lista filtradas). */
+  @Input() tecnico?: string;
 
   readonly kinds = entries(WORK_ORDER_KIND);
   readonly durations = DURATIONS;
@@ -165,6 +168,7 @@ export class WorkOrderFormPage implements OnInit {
     agreedAmount: [null as number | null, [Validators.min(0), Validators.max(1_000_000_000)]],
   });
   readonly isCompany = computed(() => !!this.profile.technician()?.teamName);
+  readonly me = computed(() => this.profile.technician()?.id ?? '');
   readonly members = signal<TeamMember[]>([]);
   readonly loading = signal(true);
   readonly busy = signal(false);
@@ -197,7 +201,15 @@ export class WorkOrderFormPage implements OnInit {
       } else {
         if (this.fecha && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(this.fecha)) this.form.patchValue({ scheduledAt: this.fecha });
         // Sin el equipo (p. ej. sin señal y nunca abierto) igual se puede crear la orden.
-        if ((await this.profile.load())?.teamName) this.api.team().subscribe({ next: (t) => this.members.set(t.members), error: () => undefined });
+        if ((await this.profile.load())?.teamName) {
+          this.api.team().subscribe({
+            next: (t) => {
+              this.members.set(t.members);
+              if (this.tecnico && (this.tecnico === this.me() || t.members.some((m) => m.id === this.tecnico))) this.form.patchValue({ assignedTechnicianId: this.tecnico });
+            },
+            error: () => undefined,
+          });
+        }
         this.clients.set(await firstValueFrom(this.api.clients({ take: 200 })));
         if (this.cliente && this.clients().some((c) => c.id === this.cliente)) {
           this.form.patchValue({ clientId: this.cliente });
