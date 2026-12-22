@@ -31,7 +31,7 @@ export type LoginResult =
 
 /** Error de acceso con un mensaje para la persona y, si aplica, un código. */
 export class AuthError extends Error {
-  constructor(message: string, readonly code?: 'NO_MAGENTA' | 'ACCOUNT_EXISTS' | 'UNVERIFIED') {
+  constructor(message: string, readonly code?: 'NO_MAGENTA' | 'ACCOUNT_EXISTS' | 'UNVERIFIED' | 'LINK_EXPIRED') {
     super(message);
   }
 }
@@ -154,6 +154,26 @@ export class AuthService {
     }
   }
 
+  /** Pide el enlace para una contraseña nueva. Authoriza responde igual exista o no la cuenta. */
+  async forgotPassword(email: string): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.post(`${this.auth}/forgot-password`, { email: email.trim().toLowerCase(), app: 'magenta' }),
+      );
+    } catch (err) {
+      throw toAuthError(err, 'forgot');
+    }
+  }
+
+  /** Fija la contraseña nueva con el token del enlace (un solo uso). */
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    try {
+      await firstValueFrom(this.http.post(`${this.auth}/reset-password`, { token, newPassword }));
+    } catch (err) {
+      throw toAuthError(err, 'reset');
+    }
+  }
+
   /** Renueva el token. Una sola petición a la vez, aunque varias la pidan. */
   renew(): Observable<string> {
     if (!this.renewing$) {
@@ -177,6 +197,11 @@ export class AuthService {
     const name = this.read(PENDING_NAME_KEY);
     if (name) localStorage.removeItem(PENDING_NAME_KEY);
     return name;
+  }
+
+  /** Cierra la sesión sin cambiar de pantalla. */
+  endSession(): void {
+    this.setToken(null);
   }
 
   logout(reason?: 'expired'): void {
@@ -244,7 +269,7 @@ export function serverMessage(err: unknown): string {
 }
 
 /** Traduce las respuestas de Authoriza (algunas vienen en inglés) a mensajes de usted. */
-function toAuthError(err: unknown, action: 'login' | 'register' | 'verify' | 'activate'): AuthError {
+function toAuthError(err: unknown, action: 'login' | 'register' | 'verify' | 'activate' | 'forgot' | 'reset'): AuthError {
   if (err instanceof AuthError) return err;
   if (!(err instanceof HttpErrorResponse)) return new AuthError('Ocurrió un error inesperado. Intente de nuevo.');
   if (err.status === 0) {
@@ -270,6 +295,9 @@ function toAuthError(err: unknown, action: 'login' | 'register' | 'verify' | 'ac
       return new AuthError('Este tipo de cuenta no puede ingresar a las aplicaciones.');
     }
     return new AuthError(msg && !/^[A-Z_]+$/.test(msg) ? msg : 'No pudimos iniciar su sesión.');
+  }
+  if (action === 'reset' && err.status === 400 && msg.startsWith('El enlace')) {
+    return new AuthError('El enlace no es válido o ya venció. Pida uno nuevo.', 'LINK_EXPIRED');
   }
   if (code === 'ACCOUNT_EXISTS') {
     return new AuthError(msg || 'Ese correo ya tiene una cuenta CycloNet.', 'ACCOUNT_EXISTS');

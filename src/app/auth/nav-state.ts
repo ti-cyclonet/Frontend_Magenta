@@ -7,6 +7,7 @@
 export const AVISOS = {
   verificada: 'Su cuenta quedó verificada. Ingrese con su correo y contraseña.',
   activada: 'Magenta quedó activa en su cuenta. Ingrese con su contraseña.',
+  clave: 'Guardamos su contraseña nueva. Ingrese con ella.',
 } as const;
 
 export type Aviso = keyof typeof AVISOS;
