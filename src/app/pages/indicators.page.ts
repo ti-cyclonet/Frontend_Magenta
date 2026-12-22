@@ -70,10 +70,10 @@ const RANGES = [3, 6, 12];
             <summary>Ver la tabla</summary>
             <div class="mg-table-wrap">
               <table class="mg-table">
-                <thead><tr><th scope="col">Mes</th><th scope="col">Órdenes</th><th scope="col">Cobrado</th><th scope="col">Costos</th><th scope="col">Comisión</th><th scope="col">Utilidad</th></tr></thead>
+                <thead><tr><th scope="col">Mes</th><th scope="col">Órdenes</th><th scope="col">Cobrado</th><th scope="col">Costos</th><th scope="col">Comisión</th>@if (hasPay()) { <th scope="col">Técnicos</th> }<th scope="col">Utilidad</th></tr></thead>
                 <tbody>
                   @for (m of d.months; track m.period) {
-                    <tr><th scope="row">{{ monthLabel(m.period) }}</th><td>{{ m.completed }}</td><td>{{ m.revenue | cop }}</td><td>{{ m.costs | cop }}</td><td>{{ m.commission | cop }}</td><td><strong>{{ m.profit | cop }}</strong></td></tr>
+                    <tr><th scope="row">{{ monthLabel(m.period) }}</th><td>{{ m.completed }}</td><td>{{ m.revenue | cop }}</td><td>{{ m.costs | cop }}</td><td>{{ m.commission | cop }}</td>@if (hasPay()) { <td>{{ m.technicianPay | cop }}</td> }<td><strong>{{ m.profit | cop }}</strong></td></tr>
                   }
                 </tbody>
               </table>
@@ -137,6 +137,9 @@ export class IndicatorsPage implements OnInit {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly hover = signal<string | null>(null);
+
+  /** Columna de pago a técnicos: solo si hubo alguno. */
+  readonly hasPay = computed(() => !!this.data()?.months.some((m) => m.technicianPay));
 
   /** Escala de las barras: la utilidad más alta (o la pérdida más grande) del periodo. */
   private readonly maxAbs = computed(() => Math.max(1, ...(this.data()?.months ?? []).map((m) => Math.abs(m.profit))));

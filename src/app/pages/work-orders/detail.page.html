@@ -279,11 +279,18 @@
         <div class="mg-total-row"><span>{{ wo.chargedAmount == null && wo.agreedAmount != null ? 'Valor fijado (por cobrar)' : 'Cobrado al cliente' }}</span><span>{{ wo.chargedAmount ?? wo.agreedAmount | cop }}</span></div>
         <div class="mg-total-row"><span>Costos</span><span>− {{ totals.costs | cop }}</span></div>
         <div class="mg-total-row"><span>Comisión de Magenta</span><span>− {{ totals.commission | cop }}</span></div>
+        @if (wo.technicianPay; as p) {
+          <div class="mg-total-row"><span>Pago a {{ wo.assignedTechnician?.displayName || 'técnico' }}{{ p.status === 'PAID' ? ' (pagado)' : '' }}</span><span>{{ p.amount === null ? 'Sin tarifa' : '− ' + (p.amount | cop) }}</span></div>
+        }
         <div class="mg-total-row is-main"><span>Utilidad</span><span>{{ totals.profit | cop }}</span></div>
         @if (isOpen()) { <p class="mg-small mg-muted" style="margin:.5rem 0 0">El valor cobrado y la comisión se registran al terminar la orden.</p> }
       </div>
       } @else if ((wo.chargedAmount ?? wo.agreedAmount) != null) {
-        <div class="mg-card"><div class="mg-total-row"><span>Valor para el cliente</span><span>{{ wo.chargedAmount ?? wo.agreedAmount | cop }}</span></div></div>
+        <div class="mg-card"><div class="mg-total-row"><span>Valor para el cliente</span><span>{{ wo.chargedAmount ?? wo.agreedAmount | cop }}</span></div>
+          @if (wo.technicianPay; as p) {
+            <div class="mg-total-row is-main"><span>Su pago{{ p.status === 'PAID' ? ' (pagado)' : p.status === 'SETTLED' ? ' (liquidado)' : '' }}</span><span>{{ p.amount === null ? 'Sin tarifa' : (p.amount | cop) }}</span></div>
+          }
+        </div>
       }
       @if (!assignee()) {
       @if (wo.status === 'COMPLETED' && (wo.chargedAmount ?? 0) > 0) {

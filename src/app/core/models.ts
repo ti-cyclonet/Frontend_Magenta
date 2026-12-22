@@ -36,6 +36,77 @@ export interface TeamInvitation {
   expiresAt: string;
 }
 
+/** Tarifa con la que una empresa le paga a su técnico cada orden terminada. */
+export interface PayRate {
+  type: 'PERCENT' | 'FIXED';
+  base: 'CHARGED' | 'NET_COSTS';
+  value: number;
+}
+
+export interface PayOrder {
+  workOrderId: string;
+  code: string;
+  title: string;
+  completedAt: string;
+  chargedAmount: number | null;
+  rate: PayRate | null;
+  /** La empresa escribió un valor especial para esta orden. */
+  custom: boolean;
+  /** null = todavía sin tarifa. */
+  amount: number | null;
+}
+
+export type SettlementStatus = 'PENDING' | 'PAID' | 'VOIDED';
+
+export interface Settlement {
+  id: string;
+  number: number;
+  technicianId: string;
+  ordersTotal: number;
+  adjustment: number;
+  adjustmentNote: string | null;
+  total: number;
+  status: SettlementStatus;
+  createdAt: string;
+  paidAt: string | null;
+  paymentReference: string | null;
+  orders: number;
+}
+
+export interface SettlementDetail extends Settlement {
+  role: 'COMPANY' | 'TECHNICIAN';
+  companyName: string;
+  technician: { displayName: string; phone: string | null };
+  items: PayOrder[];
+}
+
+export interface PayOverview {
+  rate: PayRate | null;
+  technicians: {
+    id: string; displayName: string; active: boolean; rate: PayRate | null;
+    pendingOrders: number; pendingAmount: number; withoutRate: number; unpaidSettlements: number; unpaidAmount: number;
+  }[];
+}
+
+export interface TechnicianPay {
+  id: string;
+  displayName: string;
+  active: boolean;
+  rate: PayRate | null;
+  generalRate: PayRate | null;
+  orders: PayOrder[];
+  settlements: Settlement[];
+}
+
+/** Lo que ve el técnico de cada empresa. */
+export interface MyPay {
+  name: string;
+  active: boolean;
+  rate: PayRate | null;
+  orders: PayOrder[];
+  settlements: Settlement[];
+}
+
 /** Equipo de trabajo: el propio (name) o la empresa a la que pertenece (company). */
 export interface Team {
   name: string | null;
@@ -296,8 +367,10 @@ export interface WorkOrderDetail extends WorkOrder {
   costs: WorkOrderCost[];
   evidence: WorkOrderEvidence[];
   commissionCharge: CommissionCharge | null;
+  /** Pago al técnico asignado, desde que la orden termina. */
+  technicianPay?: { amount: number | null; status: 'PENDING' | 'SETTLED' | 'PAID' } | null;
   /** null para el técnico asignado: la utilidad y la comisión solo las ve la empresa. */
-  totals: { revenue: number; costs: number; commission: number; profit: number } | null;
+  totals: { revenue: number; costs: number; commission: number; technicianPay?: number; profit: number } | null;
 }
 
 export interface MonthSummary {
@@ -307,6 +380,7 @@ export interface MonthSummary {
   revenue: number;
   costs: number;
   commission: number;
+  technicianPay?: number;
   profit: number;
 }
 
@@ -378,7 +452,7 @@ export interface PublicReport {
 
 /** Indicadores del técnico (GET /indicators). */
 export interface Indicators {
-  months: { period: string; completed: number; revenue: number; costs: number; commission: number; profit: number }[];
+  months: { period: string; completed: number; revenue: number; costs: number; commission: number; technicianPay?: number; profit: number }[];
   totals: { completed: number; revenue: number; profit: number };
   onTime: { scheduled: number; onTime: number; rate: number | null };
   responseHours: { measured: number; median: number | null };

@@ -1,4 +1,5 @@
-import { ChargeStatus, CostKind, EquipmentStatus, WorkOrder, WorkOrderKind, WorkOrderStatus } from './models';
+import { formatMoney } from './format';
+import { PayRate, SettlementStatus, ChargeStatus, CostKind, EquipmentStatus, WorkOrder, WorkOrderKind, WorkOrderStatus } from './models';
 
 /**
  * Textos e íconos de los estados. El color nunca va solo (marca, sección 4):
@@ -68,6 +69,18 @@ export function collectionTone(a: { status: 'ISSUED' | 'PAID' | 'VOIDED'; dueAt:
   // dueAt es el mediodía del último día para pagar: vence al terminar ese día.
   if (a.dueAt && new Date(a.dueAt).getTime() + 12 * 3600_000 <= Date.now()) return { label: 'Vencida', icon: 'bi-exclamation-triangle', tone: 'error' };
   return { label: 'Por cobrar', icon: 'bi-hourglass-split', tone: 'alerta' };
+}
+
+export function settlementTone(status: SettlementStatus): Tone {
+  if (status === 'PAID') return { label: 'Pagada', icon: 'bi-check-circle', tone: 'ok' };
+  if (status === 'VOIDED') return { label: 'Anulada', icon: 'bi-x-circle', tone: 'gris' };
+  return { label: 'Por pagar', icon: 'bi-hourglass-split', tone: 'alerta' };
+}
+
+/** «40 % de lo cobrado», «$ 35.000 por orden». */
+export function rateLabel(r: PayRate): string {
+  if (r.type === 'FIXED') return `${formatMoney(r.value)} por orden`;
+  return `${r.value.toLocaleString('es-CO')} % de lo cobrado${r.base === 'NET_COSTS' ? ' menos los costos' : ''}`;
 }
 
 /** Con equipo de trabajo: el técnico ve de qué empresa es la orden; la empresa, a quién se la asignó. */

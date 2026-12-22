@@ -8,7 +8,7 @@ import {
   Client, ClientDetail, CostKind, Equipment, EquipmentDetail, EquipmentStatus, EquipmentType, MonthSummary,
   EvidenceStage, Statement, Technician, WorkOrder, WorkOrderCost, WorkOrderDetail, WorkOrderEvidence, WorkOrderKind,
   WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan, Indicators, PlanVisit, CollectionAccount,
-  Team, TeamInvitation,
+  MyPay, PayOverview, PayRate, SettlementDetail, TechnicianPay, Team, TeamInvitation,
   CollectionAccountList, CollectionAccountStatus, CollectionIssuer, PublicCollectionAccount,
 } from './models';
 
@@ -141,6 +141,39 @@ export class ApiService {
   /** Asigna la orden a un técnico del equipo; null la deja sin asignar. */
   assign(workOrderId: string, technicianId: string | null) {
     return this.http.put<WorkOrderDetail>(`${this.base}/work-orders/${workOrderId}/assignment`, { technicianId });
+  }
+
+  // Pago a técnicos (los cambios necesitan señal)
+  payOverview() {
+    return this.http.get<PayOverview>(`${this.base}/technician-pay`);
+  }
+  technicianPay(id: string) {
+    return this.http.get<TechnicianPay>(`${this.base}/technician-pay/technicians/${id}`);
+  }
+  myPay() {
+    return this.http.get<MyPay[]>(`${this.base}/technician-pay/mine`);
+  }
+  setPayRate(rate: PayRate) {
+    return this.http.put<PayOverview>(`${this.base}/technician-pay/rate`, rate);
+  }
+  /** null = vuelve a la tarifa general. */
+  setTechnicianPayRate(id: string, rate: PayRate | null) {
+    return this.http.put<TechnicianPay>(`${this.base}/technician-pay/technicians/${id}/rate`, rate ?? { type: null });
+  }
+  setPayAmount(workOrderId: string, amount: number | null) {
+    return this.http.put<TechnicianPay>(`${this.base}/technician-pay/orders/${workOrderId}`, { amount });
+  }
+  settle(body: { id: string; technicianId: string; workOrderIds: string[]; adjustment?: number; adjustmentNote?: string; expectedTotal: number }) {
+    return this.http.post<SettlementDetail>(`${this.base}/technician-pay/settlements`, body);
+  }
+  settlement(id: string) {
+    return this.http.get<SettlementDetail>(`${this.base}/technician-pay/settlements/${id}`);
+  }
+  settlementPaid(id: string, paid: boolean, reference?: string) {
+    return this.http.put<SettlementDetail>(`${this.base}/technician-pay/settlements/${id}/paid`, { paid, reference });
+  }
+  voidSettlement(id: string) {
+    return this.http.post<{ voided: boolean }>(`${this.base}/technician-pay/settlements/${id}/void`, {});
   }
 
   // Informe para el cliente (enlace público, sin el valor cobrado)
