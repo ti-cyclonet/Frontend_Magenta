@@ -18,6 +18,7 @@ function visitItem(v: PlanVisit): AgendaItem {
     startedAt: null, completedAt: null, cancelledAt: null, cancelReason: null, checklist: {}, findings: null,
     recommendations: null, signedByName: null, signatureUrl: null, chargedAmount: null, currency: 'COP', createdAt: v.dueAt,
     client: { id: v.client.id, name: v.client.name, phone: null }, equipment: v.equipment,
+    technicianId: v.technicianId, assignedTechnician: v.assignedTechnician ?? null,
   } as AgendaItem;
 }
 import { RefreshService } from '../../core/refresh.service';
@@ -223,13 +224,14 @@ export class AgendaPage implements OnInit, OnDestroy {
   readonly stepLabel = computed(() => ({ dia: 'el día', semana: 'la semana', mes: 'el mes' })[this.mode()]);
   readonly showsToday = computed(() => this.days().includes(this.todayKey()) && (this.mode() !== 'mes' || sameMonth(this.anchor(), this.todayKey())));
 
-  /** Lo del técnico elegido. Las visitas planeadas aún no tienen técnico: solo salen en «Todos». */
+  /** Lo del técnico elegido. Las visitas planeadas salen con su técnico fijo; sin él, solo en «Todos». */
   readonly visible = computed(() => {
     const who = this.who();
     if (!who) return this.items();
     const me = this.profile.technician()?.id;
     return this.items().filter((wo) => {
-      if (wo.planned || wo.role === 'ASSIGNEE') return false;
+      if (wo.planned) return wo.assignedTechnician?.id === who;
+      if (wo.role === 'ASSIGNEE') return false;
       if (who === UNASSIGNED) return !!wo.unassigned;
       return who === me ? !wo.unassigned && (!wo.assignedTechnician || wo.assignedTechnician.id === me) : wo.assignedTechnician?.id === who;
     });
