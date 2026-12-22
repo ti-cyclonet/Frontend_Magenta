@@ -237,6 +237,8 @@ export interface CommissionCharge {
   grossAmount: number;
   ratePercent: number;
   commissionAmount: number;
+  /** Lo que habría sido sin el tope mensual (null: el tope no la tocó). */
+  uncappedAmount?: number | null;
   periodKey: string;
   status: ChargeStatus;
 }
@@ -383,6 +385,8 @@ export interface MonthSummary {
   openCount: number;
   /** Empresa: órdenes abiertas que nadie tiene. */
   unassignedCount?: number;
+  /** Programadas para un día anterior y sin iniciar. */
+  overdueCount?: number;
   revenue: number;
   costs: number;
   commission: number;
@@ -397,6 +401,9 @@ export interface Statement {
   accruedTotal: number;
   invoicedTotal: number;
   paidTotal: number;
+  /** Tope de comisión por técnico y mes; null = sin tope. */
+  monthlyCap?: number | null;
+  capUsage?: { technicianId: string; name: string; self: boolean; commission: number; saved: number }[];
   charges: {
     id: string;
     workOrderCode: string;
@@ -405,6 +412,7 @@ export interface Statement {
     grossAmount: number;
     ratePercent: number;
     commissionAmount: number;
+    uncappedAmount?: number | null;
     periodKey: string;
     status: ChargeStatus;
     invoicedAt: string | null;

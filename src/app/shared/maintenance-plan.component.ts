@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, Output, inject, signal } from '@angular
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../core/api.service';
+import { NoticeService } from '../core/notice.service';
 import { errorMessage } from '../core/errors';
 import { FechaPipe, dateTimeInputToIso, isoToDateTimeInput } from '../core/format';
 import { MaintenancePlan } from '../core/models';
@@ -100,6 +101,7 @@ const LEADS = [
 })
 export class MaintenancePlanComponent {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
 
   @Input({ required: true }) equipmentId!: string;
   @Input() equipmentName = '';
@@ -155,6 +157,7 @@ export class MaintenancePlanComponent {
       }));
       this.editing.set(false);
       this.changed.emit();
+      this.notice.done('Guardamos el mantenimiento recurrente.');
     } catch (err) {
       this.error.set(errorMessage(err, 'No se pudo guardar el plan.'));
     } finally {
@@ -171,6 +174,7 @@ export class MaintenancePlanComponent {
         durationMinutes: p.durationMinutes ?? undefined, title: p.title ?? undefined,
       }));
       this.changed.emit();
+      this.notice.done(p.active ? 'Mantenimiento recurrente en pausa.' : 'Mantenimiento recurrente activo.');
     } catch (err) {
       this.error.set(errorMessage(err, 'No se pudo cambiar el plan.'));
     } finally {
@@ -184,6 +188,7 @@ export class MaintenancePlanComponent {
       await firstValueFrom(this.api.deletePlan(this.equipmentId));
       this.confirmRemove.set(false);
       this.changed.emit();
+      this.notice.done('Quitamos el mantenimiento recurrente.');
     } catch (err) {
       this.error.set(errorMessage(err, 'No se pudo quitar el plan.'));
     } finally {

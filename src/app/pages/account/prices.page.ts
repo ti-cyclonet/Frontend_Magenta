@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { CopPipe } from '../../core/format';
 import { COST_KIND, entries } from '../../core/labels';
@@ -97,6 +98,7 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
 })
 export class PricesPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private fb = inject(FormBuilder);
 
   readonly kinds = entries(COST_KIND);
@@ -171,6 +173,7 @@ export class PricesPage implements OnInit {
         this.presets.update((list) => [...list, saved].sort((a, b) => a.description.localeCompare(b.description)));
       }
       this.editing.set(null);
+      this.notice.done('Guardamos el precio.');
     } catch (err) {
       this.formError.set(errorMessage(err, 'No se pudo guardar el precio.'));
     } finally {
@@ -185,6 +188,7 @@ export class PricesPage implements OnInit {
       await firstValueFrom(this.api.deleteCostPreset(p.id));
       this.presets.update((list) => list.filter((x) => x.id !== p.id));
       if (this.editing() === p.id) this.editing.set(null);
+      this.notice.done('Precio borrado.');
     } catch (err) {
       this.error.set(errorMessage(err, 'No se pudo borrar el precio.'));
     } finally {

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { CopPipe, FechaPipe, formatMoney, isoToDateInput, newId } from '../../core/format';
 import { rateLabel, settlementTone } from '../../core/labels';
@@ -123,6 +124,7 @@ import { RateFormComponent } from './rate-form.component';
 })
 export class TechnicianPayPage implements OnInit {
   readonly api = inject(ApiService);
+  private notice = inject(NoticeService);
   private router = inject(Router);
   @Input() id = '';
 
@@ -193,7 +195,10 @@ export class TechnicianPayPage implements OnInit {
   }
 
   async saveRate(rate: PayRate | null) {
-    if (await this.run(this.api.setTechnicianPayRate(this.id, rate))) this.editingRate.set(false);
+    if (await this.run(this.api.setTechnicianPayRate(this.id, rate))) {
+      this.editingRate.set(false);
+      this.notice.done('Guardamos la tarifa.');
+    }
   }
 
   openAmount(o: PayOrder) {
@@ -206,7 +211,7 @@ export class TechnicianPayPage implements OnInit {
       this.error.set('Escriba cuánto le paga por esta orden. Puede ser cero.');
       return;
     }
-    await this.run(this.api.setPayAmount(o.workOrderId, Math.round(Number(this.amount))));
+    if (await this.run(this.api.setPayAmount(o.workOrderId, Math.round(Number(this.amount))))) this.notice.done('Guardamos el pago de la orden.');
   }
 
   async settle() {
@@ -215,7 +220,7 @@ export class TechnicianPayPage implements OnInit {
     this.settleError.set(null);
     if (adjustment && !this.adjustmentNote.trim()) return this.settleError.set('Escriba el motivo del ajuste.');
     if (total < 0) return this.settleError.set('El descuento no puede ser mayor que el pago.');
-    if (!confirm(`¿Desea hacer la liquidación por ${formatMoney(total)}? ${this.data()?.displayName} la verá en Magenta.`)) return;
+    if (!(await this.notice.confirm({ title: `¿Desea hacer la liquidación por ${formatMoney(total)}?`, text: `${this.data()?.displayName} la verá en Magenta.`, ok: 'Sí, liquidar' }))) return;
     this.busy.set(true);
     try {
       const s = await firstValueFrom(this.api.settle({
@@ -223,6 +228,7 @@ export class TechnicianPayPage implements OnInit {
         adjustment: adjustment || undefined, adjustmentNote: adjustment ? this.adjustmentNote.trim() : undefined, expectedTotal: total,
       }));
       await this.router.navigate(['/liquidaciones', s.id]);
+      this.notice.done('Liquidación hecha.');
     } catch (err) {
       this.settleError.set(errorMessage(err));
     } finally {

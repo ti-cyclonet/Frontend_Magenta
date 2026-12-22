@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { CopPipe, dateInputToIso, isoToDateInput } from '../../core/format';
 import { EQUIPMENT_STATUS, entries } from '../../core/labels';
@@ -25,6 +26,7 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
 })
 export class CompleteWorkOrderPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private router = inject(Router);
 
   @Input() id!: string;
@@ -126,6 +128,7 @@ export class CompleteWorkOrderPage implements OnInit {
         }),
       );
       await this.router.navigate(['/ordenes', this.id]);
+      this.notice.done('Guardamos su avance.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -192,6 +195,7 @@ export class CompleteWorkOrderPage implements OnInit {
         }),
       );
       await this.router.navigate(['/ordenes', this.id], { replaceUrl: true });
+      this.notice.done('Orden terminada.');
     } catch (err) {
       this.confirming.set(false);
       this.error.set(errorMessage(err));

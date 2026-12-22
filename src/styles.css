@@ -290,6 +290,45 @@ a.mg-item:hover { border-color: var(--mg-azul); }
 }
 .mg-dialog::backdrop { background: rgba(0, 0, 0, .45); }
 
+/* Pregunta antes de una acción delicada (NoticeService.confirm) */
+.mg-confirm { text-align: center; }
+.mg-confirm h2 { margin: .5rem 0 .35rem; }
+.mg-confirm p { margin: 0; }
+.mg-confirm p:empty { display: none; }
+.mg-confirm-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--mg-azul-suave); color: var(--mg-azul-ui); font-size: 1.6rem;
+}
+.mg-confirm-icon.is-danger { background: var(--mg-error-suave); color: var(--mg-error); }
+
+/* Aviso breve de que algo quedó hecho: sobre la barra inferior, sin tapar el botón de crear */
+.mg-toast-area {
+  position: fixed; z-index: 25; pointer-events: none;
+  left: 1rem; right: calc(1rem + 60px + .75rem); bottom: calc(80px + env(safe-area-inset-bottom));
+}
+.mg-toast {
+  pointer-events: auto; display: flex; align-items: center; gap: .6rem; width: fit-content; max-width: 460px; min-height: 60px;
+  padding: .35rem .35rem .35rem 1rem; border-radius: 14px; font-weight: 600;
+  background: var(--mg-ok-suave); color: var(--mg-ok); border: 1px solid var(--mg-ok);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .22); animation: mg-toast-in .2s ease-out;
+}
+.mg-toast > .bi { font-size: 1.2rem; }
+.mg-toast > span { flex: 1; }
+.mg-toast .mg-icon-btn { color: inherit; font-size: 1rem; }
+@keyframes mg-toast-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .mg-toast { animation: none; } }
+@media (min-width: 900px) { .mg-toast-area { left: auto; right: calc(2rem + 60px + 1rem); bottom: 2rem; } }
+
+/* Avance hacia el tope de comisión */
+.mg-meter { height: 10px; border-radius: 999px; background: var(--mg-borde); overflow: hidden; margin: .35rem 0; }
+.mg-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--mg-azul-ui); }
+.mg-meter.is-full > span { background: var(--mg-ok); }
+
+/* Avisos de Inicio: el color acompaña al ícono y al texto */
+.mg-item-icon.is-error { background: var(--mg-error-suave); color: var(--mg-error); }
+.mg-item-icon.is-alerta { background: var(--mg-alerta-suave); color: var(--mg-alerta); }
+.mg-item-icon.is-ok { background: var(--mg-ok-suave); color: var(--mg-ok); }
+
 /* ── Pantallas de acceso (login, registro) ──────────────────────────────── */
 .mg-auth {
   min-height: 100vh; min-height: 100dvh;
@@ -393,7 +432,7 @@ button.mg-item:hover { border-color: var(--mg-azul); }
 .mg-stars-input button:focus-visible { outline: 3px solid var(--mg-azul-ui); outline-offset: 1px; }
 
 @media print {
-  .mg-no-print, .mg-update { display: none !important; }
+  .mg-no-print, .mg-update, .mg-toast-area { display: none !important; }
   body { background: #fff; }
   .mg-card { break-inside: avoid; box-shadow: none; }
   .mg-photo { break-inside: avoid; }

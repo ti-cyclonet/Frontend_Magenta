@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, WorkOrderInput } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { dateTimeInputToIso, isoToDateTimeInput, newId } from '../../core/format';
 import { WORK_ORDER_KIND, entries } from '../../core/labels';
@@ -141,6 +142,7 @@ const DURATIONS = [
 })
 export class WorkOrderFormPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private router = inject(Router);
   private fb = inject(FormBuilder);
   private profile = inject(ProfileStore);
@@ -259,11 +261,13 @@ export class WorkOrderFormPage implements OnInit {
       if (this.id) {
         await firstValueFrom(this.api.updateWorkOrder(this.id, data));
         await this.router.navigate(['/ordenes', this.id]);
+        this.notice.done('Guardamos los cambios.');
       } else {
         const wo = await firstValueFrom(
           this.api.createWorkOrder({ ...data, id: this.newId, clientId: v.clientId!, equipmentId: v.equipmentId || undefined, assignedTechnicianId: v.assignedTechnicianId || undefined }),
         );
         await this.router.navigate(['/ordenes', wo.id], { replaceUrl: true });
+        this.notice.done('Orden creada.');
       }
     } catch (err) {
       this.error.set(errorMessage(err));

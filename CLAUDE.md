@@ -30,6 +30,7 @@ La plantilla de Shotra se reemplazó por completo. Comandos, conexión con Autho
 - **Estilos:** casi todo es global (`src/styles.css`, clases `mg-*`: `mg-page`, `mg-card`, `mg-item`, `mg-btn`, `mg-field`, `mg-badge`...). Los estilos de componente tienen un tope de 4 kB (`angular.json`). Los colores propios de la app que no son de la marca (estados ok/alerta/error, superficies del modo oscuro) están en `magenta-tokens.css`, marcados como propuestos.
 - **Logo:** `src/app/shared/logo.component.ts` es el SVG de `public/brand/logo-magenta-claro.svg` en línea, con los colores de los tokens. Así usa la Fredoka de la página y en modo oscuro queda igual al logo oscuro. Respete el ancho mínimo de 120 px (alto ≥ 52).
 - **Trato y estados:** todo de usted. Cada estado lleva ícono y texto además del color (`core/labels.ts`).
+- **Mensajes:** `core/notice.service.ts`. `done('…')` avisa que algo quedó hecho (sin señal aclara que falta enviarlo) y `await confirm({ title, text, ok, danger })` pregunta antes de una acción delicada; no use `confirm()` ni `alert()` del navegador. Los errores se quedan en la pantalla con `mg-error`. Los avisos de Inicio están en `core/home-alerts.ts`.
 - **Fechas:** siempre en hora de Colombia (`core/format.ts`), como el backend.
 - **Altas:** con un UUID generado en el cliente (`newId()`), para que reintentar no duplique.
 - **Pantallas de acceso:** el correo y los avisos pasan por el estado de navegación (`auth/nav-state.ts`), no por la URL.

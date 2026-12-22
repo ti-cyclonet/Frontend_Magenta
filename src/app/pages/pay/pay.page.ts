@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { CopPipe } from '../../core/format';
 import { rateLabel } from '../../core/labels';
@@ -63,6 +64,7 @@ import { RateFormComponent } from './rate-form.component';
 })
 export class PayPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   readonly label = rateLabel;
   readonly data = signal<PayOverview | null>(null);
   readonly loading = signal(true);
@@ -86,6 +88,7 @@ export class PayPage implements OnInit {
     try {
       this.data.set(await firstValueFrom(this.api.setPayRate(rate)));
       this.editing.set(false);
+      this.notice.done('Guardamos la tarifa general.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {

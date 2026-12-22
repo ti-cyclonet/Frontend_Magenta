@@ -2,6 +2,7 @@ import { Component, Input, OnInit, computed, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { BiPipe, FechaPipe } from '../../core/format';
 import { EQUIPMENT_STATUS, WORK_ORDER_KIND, WORK_ORDER_STATUS } from '../../core/labels';
@@ -89,6 +90,7 @@ import { MaintenancePlanComponent } from '../../shared/maintenance-plan.componen
 })
 export class EquipmentDetailPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private router = inject(Router);
 
   @Input() id!: string;
@@ -132,11 +134,12 @@ export class EquipmentDetailPage implements OnInit {
   }
 
   async archive() {
-    if (!confirm('¿Desea archivar este equipo? Su historia de trabajos se conserva.')) return;
+    if (!(await this.notice.confirm({ title: '¿Desea archivar este equipo?', text: 'Su historia de trabajos se conserva.', ok: 'Sí, archivar' }))) return;
     this.busy.set(true);
     try {
       await firstValueFrom(this.api.archiveEquipment(this.id));
       await this.router.navigate(['/equipos']);
+      this.notice.done('Equipo archivado.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
