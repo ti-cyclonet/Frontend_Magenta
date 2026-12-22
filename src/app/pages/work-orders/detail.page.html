@@ -280,6 +280,9 @@
         <div class="mg-total-row"><span>{{ wo.chargedAmount == null && wo.agreedAmount != null ? 'Valor fijado (por cobrar)' : 'Cobrado al cliente' }}</span><span>{{ wo.chargedAmount ?? wo.agreedAmount | cop }}</span></div>
         <div class="mg-total-row"><span>Costos</span><span>− {{ totals.costs | cop }}</span></div>
         <div class="mg-total-row"><span>Comisión de Magenta</span><span>− {{ totals.commission | cop }}</span></div>
+        @if (wo.commissionCharge?.uncappedAmount; as full) {
+          <p class="mg-small mg-muted" style="margin:0">Sin el tope del mes habría sido {{ full | cop }}.</p>
+        }
         @if (wo.technicianPay; as p) {
           <div class="mg-total-row"><span>Pago a {{ wo.assignedTechnician?.displayName || 'técnico' }}{{ p.status === 'PAID' ? ' (pagado)' : '' }}</span><span>{{ p.amount === null ? 'Sin tarifa' : '− ' + (p.amount | cop) }}</span></div>
         }

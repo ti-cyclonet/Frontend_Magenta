@@ -1,12 +1,13 @@
 import { Component, OnInit, computed, inject, signal, effect, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { RefreshService } from '../core/refresh.service';
 import { errorMessage } from '../core/errors';
 import { BiPipe, CopPipe, FechaPipe, currentPeriod, todayBounds } from '../core/format';
 import { EQUIPMENT_STATUS, WORK_ORDER_STATUS, teamLabel } from '../core/labels';
-import { Equipment, MonthSummary, WorkOrder } from '../core/models';
+import { homeAlerts } from '../core/home-alerts';
+import { Equipment, MonthSummary, Statement, WorkOrder } from '../core/models';
 import { ProfileStore } from '../core/profile.store';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
 
@@ -23,15 +24,22 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
       @if (loading()) {
         <mg-loading />
       } @else {
-        @if (summary()?.unassignedCount; as n) {
-          <a class="mg-item" routerLink="/ordenes" [queryParams]="{ tecnico: 'none' }">
-            <span class="mg-item-icon"><i class="bi bi-person-plus" aria-hidden="true"></i></span>
-            <span class="mg-item-body">
-              <span class="mg-item-title">{{ n === 1 ? '1 orden sin asignar' : n + ' órdenes sin asignar' }}</span>
-              <span class="mg-item-sub">Toque para repartirlas entre su equipo.</span>
-            </span>
-            <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
-          </a>
+        @if (alerts().length) {
+          <div class="mg-section"><h2>Avisos</h2></div>
+          <ul class="mg-list">
+            @for (a of alerts(); track a.title) {
+              <li>
+                <a class="mg-item" [routerLink]="a.link" [queryParams]="a.query">
+                  <span class="mg-item-icon is-{{ a.tone }}"><i class="bi {{ a.icon }}" aria-hidden="true"></i></span>
+                  <span class="mg-item-body">
+                    <span class="mg-item-title">{{ a.title }}</span>
+                    <span class="mg-item-sub">{{ a.text }}</span>
+                  </span>
+                  <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
+                </a>
+              </li>
+            }
+          </ul>
         }
         <div class="mg-section"><h2>Hoy</h2><a routerLink="/ordenes" class="mg-small">Ver todas</a></div>
         @if (agenda().length) {
@@ -75,7 +83,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
         @if (due().length) {
           <div class="mg-section"><h2>Mantenimientos por hacer</h2><a routerLink="/equipos" [queryParams]="{ vencen: 1 }" class="mg-small">Ver todos</a></div>
           <ul class="mg-list">
-            @for (eq of due(); track eq.id) {
+            @for (eq of due().slice(0, 5); track eq.id) {
               <li>
                 <a class="mg-item" [routerLink]="['/equipos', eq.id]">
                   <span class="mg-item-icon"><i class="bi {{ eq.type?.icon | bi }}" aria-hidden="true"></i></span>
@@ -127,6 +135,10 @@ export class HomePage implements OnInit {
   readonly open = signal<WorkOrder[]>([]);
   readonly due = signal<Equipment[]>([]);
   readonly summary = signal<MonthSummary | null>(null);
+  readonly statement = signal<Statement | null>(null);
+  readonly alerts = computed(() => homeAlerts({
+    summary: this.summary(), statement: this.statement(), overdueEquipment: this.due().filter((e) => this.isOverdue(e)).length,
+  }));
 
   /** Abiertas que no están en la agenda de hoy (en curso, en pausa, sin fecha o atrasadas). */
   readonly pending = computed(() => {
@@ -165,14 +177,17 @@ export class HomePage implements OnInit {
       progress: this.api.workOrders({ status: 'IN_PROGRESS', take: 20 }),
       hold: this.api.workOrders({ status: 'ON_HOLD', take: 20 }),
       scheduled: this.api.workOrders({ status: 'SCHEDULED', take: 50 }),
-      due: this.api.equipmentList({ dueBefore: in7, take: 5 }),
+      due: this.api.equipmentList({ dueBefore: in7, take: 50 }),
       summary: this.api.summary(currentPeriod()),
+      // Sin él, Inicio funciona igual: solo faltan los avisos de la comisión.
+      statement: this.api.statement().pipe(catchError(() => of(null))),
     }).subscribe({
       next: (r) => {
         this.agenda.set(r.agenda.filter((w) => w.status !== 'CANCELLED'));
         this.open.set([...r.progress, ...r.hold, ...r.scheduled.filter((w) => !w.scheduledAt || w.scheduledAt < from)]);
         this.due.set(r.due.filter((e) => e.status !== 'RETIRED'));
         this.summary.set(r.summary);
+        this.statement.set(r.statement);
         this.loading.set(false);
       },
       error: (err) => {

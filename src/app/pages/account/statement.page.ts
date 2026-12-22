@@ -4,7 +4,7 @@ import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { CopPipe, FechaPipe } from '../../core/format';
-import { CHARGE_STATUS } from '../../core/labels';
+import { CHARGE_STATUS, Tone } from '../../core/labels';
 import { Statement } from '../../core/models';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
 
@@ -49,6 +49,24 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
             <i class="bi bi-credit-card" aria-hidden="true"></i>Ir a FactoNet</a>
         </div>
 
+        @if (s.monthlyCap; as cap) {
+          <div class="mg-section"><h2>Tope de este mes</h2></div>
+          <div class="mg-card">
+            <p style="margin-top:0">{{ company() ? 'Cada técnico suma por separado' : 'Su comisión suma' }} hasta <strong>{{ cap | cop }}</strong> al mes. Después, las órdenes que termine en el mes no pagan comisión.</p>
+            @for (u of s.capUsage; track u.technicianId) {
+              <div style="margin-top:.75rem">
+                <div class="mg-total-row" style="padding:0"><span>{{ u.self ? 'Usted' : u.name }}</span><strong>{{ u.commission | cop }}</strong></div>
+                <div class="mg-meter" [class.is-full]="u.commission >= cap" aria-hidden="true"><span [style.width.%]="pct(u.commission, cap)"></span></div>
+                <span class="mg-small mg-muted">
+                  @if (u.commission >= cap) { <i class="bi bi-check-circle" aria-hidden="true"></i> Llegó al tope. }
+                  @else { Faltan {{ cap - u.commission | cop }} para el tope. }
+                  @if (u.saved) { Ahorro del mes: {{ u.saved | cop }}. }
+                </span>
+              </div>
+            }
+          </div>
+        }
+
         <div class="mg-section"><h2>Movimientos</h2></div>
         @if (s.charges.length) {
           <ul class="mg-list">
@@ -57,7 +75,8 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
                 <span class="mg-item-body">
                   <span class="mg-item-title">{{ c.workOrderTitle }}</span>
                   <span class="mg-item-sub">{{ c.workOrderCode }} · {{ c.ratePercent }} % de {{ c.grossAmount | cop }}</span>
-                  <mg-badge [tone]="status[c.status]" />
+                  @if (c.uncappedAmount) { <span class="mg-item-sub">Sin el tope del mes: {{ c.uncappedAmount | cop }}</span> }
+                  <mg-badge [tone]="c.uncappedAmount && !c.commissionAmount ? free : status[c.status]" />
                 </span>
                 <strong class="mg-num">{{ c.commissionAmount | cop }}</strong>
               </li>
@@ -76,11 +95,18 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
 export class StatementPage implements OnInit {
   private api = inject(ApiService);
   readonly status = CHARGE_STATUS;
+  /** El tope del mes la dejó en cero. */
+  readonly free: Tone = { label: 'Sin comisión por el tope', icon: 'bi-check-circle', tone: 'ok' };
+  readonly company = computed(() => (this.st()?.capUsage?.length ?? 0) > 1);
   readonly factonetUrl = environment.factonetUrl;
   readonly st = signal<Statement | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly hasCharges = computed(() => (this.st()?.charges.length ?? 0) > 0);
+
+  pct(value: number, cap: number) {
+    return Math.min(100, (value / cap) * 100);
+  }
 
   ngOnInit() {
     this.api.statement().subscribe({

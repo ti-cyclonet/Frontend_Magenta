@@ -301,7 +301,7 @@ export class ApiService {
   }
 
   // Órdenes de trabajo
-  workOrders(q: { status?: WorkOrderStatus; clientId?: string; equipmentId?: string; assignee?: string; from?: string; to?: string; take?: number; skip?: number } = {}) {
+  workOrders(q: { status?: WorkOrderStatus; clientId?: string; equipmentId?: string; assignee?: string; overdue?: boolean; from?: string; to?: string; take?: number; skip?: number } = {}) {
     return this.http.get<WorkOrder[]>(`${this.base}/work-orders`, { params: params(q) });
   }
   summary(period: string) {
@@ -356,6 +356,7 @@ export class ApiService {
           if (q.get('status') && q.get('status') !== 'SCHEDULED') return false;
           if (q.get('clientId') && q.get('clientId') !== wo.clientId) return false;
           if (q.get('equipmentId') && q.get('equipmentId') !== wo.equipmentId) return false;
+          if (q.get('overdue')) return false;
           const who = q.get('assignee');
           if (who && who !== (input.assignedTechnicianId ?? (wo.unassigned ? UNASSIGNED : me?.id))) return false;
           if (q.get('from') || q.get('to')) return !!at && (!q.get('from') || at >= q.get('from')!) && (!q.get('to') || at < q.get('to')!);

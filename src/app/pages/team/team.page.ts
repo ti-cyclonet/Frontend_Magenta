@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable, firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { FechaPipe, newId, whatsappLink } from '../../core/format';
 import { Team, TeamInvitation, TeamMember } from '../../core/models';
@@ -53,9 +54,6 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
               <input id="teamName" name="teamName" class="mg-input" maxlength="120" [(ngModel)]="name" autocomplete="organization" />
               <span class="mg-hint">Lo verán sus técnicos, y sus clientes en los informes.</span>
             </div>
-            @if (saved()) {
-              <div class="mg-alert mg-alert-ok" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i><span>Guardamos el nombre.</span></div>
-            }
             <button type="submit" class="mg-btn" [disabled]="busy()">{{ t.name ? 'Guardar nombre' : 'Crear mi equipo' }}</button>
           </form>
         }
@@ -122,6 +120,7 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
 })
 export class TeamPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private profile = inject(ProfileStore);
   private offline = inject(OfflineService);
 
@@ -129,7 +128,6 @@ export class TeamPage implements OnInit {
   readonly loading = signal(true);
   readonly pastPay = signal(false);
   readonly busy = signal(false);
-  readonly saved = signal(false);
   readonly error = signal<string | null>(null);
   readonly copied = signal<string | null>(null);
   readonly manual = signal<string | null>(null);
@@ -153,7 +151,6 @@ export class TeamPage implements OnInit {
   private async run(req: Observable<Team>, fallback?: string): Promise<boolean> {
     this.busy.set(true);
     this.error.set(null);
-    this.saved.set(false);
     try {
       const t = await firstValueFrom(req);
       this.team.set(t);
@@ -173,7 +170,7 @@ export class TeamPage implements OnInit {
       return;
     }
     if (await this.run(this.api.saveTeam(this.name.trim()))) {
-      this.saved.set(true);
+      this.notice.done('Guardamos el nombre.');
       void this.profile.load(true);
     }
   }
@@ -186,6 +183,7 @@ export class TeamPage implements OnInit {
       this.invitationId = newId();
       this.note = '';
       this.team.update((t) => (t ? { ...t, invitations: [inv, ...t.invitations.filter((i) => i.id !== inv.id)] } : t));
+      this.notice.done('Invitación lista. Compártala con el técnico.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -213,7 +211,7 @@ export class TeamPage implements OnInit {
   }
 
   async revoke(i: TeamInvitation) {
-    if (!confirm('¿Desea anular esta invitación? El enlace dejará de funcionar.')) return;
+    if (!(await this.notice.confirm({ title: '¿Desea anular esta invitación?', text: 'El enlace dejará de funcionar.', ok: 'Sí, anular', danger: true }))) return;
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -224,25 +222,30 @@ export class TeamPage implements OnInit {
     } finally {
       this.busy.set(false);
     }
+    this.notice.done('Invitación anulada.');
     // Si justo la usaron, aquí aparece el técnico nuevo.
     await this.run(this.api.team());
   }
 
   async remove(m: TeamMember) {
-    if (!confirm(`¿Desea retirar a ${m.displayName} de su equipo? Sus órdenes programadas quedan sin asignar.`)) return;
-    await this.run(this.api.removeTeamMember(m.id));
+    if (!(await this.notice.confirm({ title: `¿Desea retirar a ${m.displayName} de su equipo?`, text: 'Sus órdenes programadas quedan sin asignar.', ok: 'Sí, retirar', danger: true }))) return;
+    if (await this.run(this.api.removeTeamMember(m.id))) this.notice.done(`${m.displayName} ya no está en su equipo.`);
   }
 
   async leave(company: string | null) {
-    if (!confirm(`¿Desea retirarse de ${company}? Ya no verá sus órdenes.`)) return;
+    if (!(await this.notice.confirm({ title: `¿Desea retirarse de ${company ?? 'este equipo'}?`, text: 'Ya no verá sus órdenes.', ok: 'Sí, retirarme', danger: true }))) return;
     if (await this.run(this.api.leaveTeam())) {
+      this.notice.done('Se retiró del equipo.');
       void this.offline.pruneAssigned(false, new Set());
       this.loadPast();
     }
   }
 
   async close() {
-    if (!confirm('¿Desea cerrar el equipo? Sus clientes y órdenes no cambian.')) return;
-    if (await this.run(this.api.closeTeam())) void this.profile.load(true);
+    if (!(await this.notice.confirm({ title: '¿Desea cerrar el equipo?', text: 'Sus clientes y órdenes no cambian.', ok: 'Sí, cerrar', danger: true }))) return;
+    if (await this.run(this.api.closeTeam())) {
+      this.notice.done('Equipo cerrado.');
+      void this.profile.load(true);
+    }
   }
 }

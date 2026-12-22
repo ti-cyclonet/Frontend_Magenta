@@ -2,6 +2,7 @@ import { Component, Input, OnInit, computed, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { BiPipe, FechaPipe, whatsappLink } from '../../core/format';
 import { EQUIPMENT_STATUS, WORK_ORDER_STATUS } from '../../core/labels';
@@ -106,6 +107,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
 })
 export class ClientDetailPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private router = inject(Router);
 
   @Input() id!: string;
@@ -141,11 +143,12 @@ export class ClientDetailPage implements OnInit {
   }
 
   async archive() {
-    if (!confirm('¿Desea archivar este cliente? Sus equipos y órdenes se conservan.')) return;
+    if (!(await this.notice.confirm({ title: '¿Desea archivar este cliente?', text: 'Sus equipos y órdenes se conservan.', ok: 'Sí, archivar' }))) return;
     this.busy.set(true);
     try {
       await firstValueFrom(this.api.archiveClient(this.id));
       await this.router.navigate(['/clientes']);
+      this.notice.done('Cliente archivado.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -158,6 +161,7 @@ export class ClientDetailPage implements OnInit {
     try {
       await firstValueFrom(this.api.updateClient(this.id, { archived: false }));
       this.load();
+      this.notice.done('Cliente recuperado.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {

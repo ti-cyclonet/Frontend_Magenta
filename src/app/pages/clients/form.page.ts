@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, ClientInput } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { newId } from '../../core/format';
 import { ErrorComponent, LoadingComponent } from '../../shared/ui';
@@ -68,6 +69,7 @@ const safeReturn = (v?: string) => (v && v.startsWith('/') && !v.startsWith('//'
 })
 export class ClientFormPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private router = inject(Router);
   private fb = inject(FormBuilder);
 
@@ -133,6 +135,7 @@ export class ClientFormPage implements OnInit {
       if (this.id) {
         await firstValueFrom(this.api.updateClient(this.id, data));
         await this.router.navigate(['/clientes', this.id]);
+        this.notice.done('Guardamos los cambios.');
       } else {
         const c = await firstValueFrom(this.api.createClient({ ...data, id: this.newId }));
         const back = safeReturn(this.volver);
@@ -143,6 +146,7 @@ export class ClientFormPage implements OnInit {
         } else {
           await this.router.navigate(['/clientes', c.id], { replaceUrl: true });
         }
+        this.notice.done('Cliente creado.');
       }
     } catch (err) {
       this.error.set(errorMessage(err));

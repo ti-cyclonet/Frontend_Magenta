@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, EquipmentInput } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { BiPipe, dateInputToIso, isoToDateInput, newId } from '../../core/format';
 import { EQUIPMENT_STATUS, entries } from '../../core/labels';
@@ -23,6 +24,7 @@ const safeReturn = (v?: string) => (v && v.startsWith('/') && !v.startsWith('//'
 })
 export class EquipmentFormPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private router = inject(Router);
 
   @Input() id?: string;
@@ -135,6 +137,7 @@ export class EquipmentFormPage implements OnInit {
       if (this.id) {
         await firstValueFrom(this.api.updateEquipment(this.id, data));
         await this.router.navigate(['/equipos', this.id]);
+        this.notice.done('Guardamos los cambios.');
       } else {
         const e = await firstValueFrom(this.api.createEquipment({ ...data, id: this.newId, clientId: this.clientId }));
         const back = safeReturn(this.volver);
@@ -145,6 +148,7 @@ export class EquipmentFormPage implements OnInit {
         } else {
           await this.router.navigate(['/equipos', e.id], { replaceUrl: true });
         }
+        this.notice.done('Equipo creado.');
       }
     } catch (err) {
       this.error.set(errorMessage(err));

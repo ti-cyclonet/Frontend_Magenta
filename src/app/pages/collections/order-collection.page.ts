@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { CopPipe, FechaPipe, dateInputToIso, formatMoney, newId, whatsappLink } from '../../core/format';
 import { collectionTone } from '../../core/labels';
@@ -18,6 +19,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
 })
 export class OrderCollectionPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private fb = inject(FormBuilder);
 
   @Input() id!: string;
@@ -74,11 +76,12 @@ export class OrderCollectionPage implements OnInit {
       }));
     // Si la anula, el formulario vuelve a salir: ya con el número que sigue.
     const number = this.account()?.number;
+    if (ok) this.notice.done('Cuenta de cobro lista.');
     if (ok && number) this.issuer.update((i) => i && { ...i, nextNumber: number + 1 });
   }
 
   async setPaid(paid: boolean) {
-    await this.run(() => this.api.setCollectionPaid(this.account()!.id, paid));
+    if (await this.run(() => this.api.setCollectionPaid(this.account()!.id, paid))) this.notice.done(paid ? 'Cuenta de cobro marcada como pagada.' : 'Cuenta de cobro marcada como no pagada.');
   }
 
   async confirmVoid() {
@@ -93,6 +96,7 @@ export class OrderCollectionPage implements OnInit {
       this.newAccountId = newId();
       this.voiding.set(false);
       this.voidReason.reset();
+      this.notice.done('Cuenta de cobro anulada.');
       this.manualUrl.set(null);
     }
   }

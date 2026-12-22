@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { ProfileStore, ThemeService } from '../../core/profile.store';
 import { ErrorComponent } from '../../shared/ui';
@@ -59,9 +60,6 @@ import { OfflineService } from '../../core/offline/offline.service';
           </div>
         </div>
         <mg-error [message]="error()" />
-        @if (saved()) {
-          <div class="mg-alert mg-alert-ok" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i><span>Guardamos sus datos.</span></div>
-        }
         <button type="submit" class="mg-btn" [disabled]="busy()">{{ busy() ? 'Guardando…' : 'Guardar' }}</button>
       </form>
 
@@ -161,12 +159,12 @@ export class AccountPage implements OnInit {
   readonly avatar = inject(AvatarStore);
   private offline = inject(OfflineService);
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private auth = inject(AuthService);
 
   readonly factonetUrl = environment.factonetUrl;
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
-  readonly saved = signal(false);
   readonly avatarBusy = signal(false);
   readonly avatarError = signal<string | null>(null);
   displayName = '';
@@ -204,6 +202,7 @@ export class AccountPage implements OnInit {
     this.avatarBusy.set(true);
     try {
       await this.avatar.upload(file);
+      this.notice.done('Cambiamos su foto.');
     } catch (err) {
       this.avatarError.set(errorMessage(err, 'No se pudo cambiar la foto. Intente de nuevo.'));
     } finally {
@@ -222,13 +221,12 @@ export class AccountPage implements OnInit {
     }
     this.busy.set(true);
     this.error.set(null);
-    this.saved.set(false);
     try {
       const t = await firstValueFrom(
         this.api.updateMe({ displayName: this.displayName.trim(), phone: this.phone.trim() || null, city: this.city.trim() || null }),
       );
       this.profile.set(t);
-      this.saved.set(true);
+      this.notice.done('Guardamos sus datos.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -238,7 +236,10 @@ export class AccountPage implements OnInit {
 
   async logout() {
     const n = this.offline.pending().length;
-    if (n && !confirm(`Tiene ${n === 1 ? '1 cambio' : n + ' cambios'} sin enviar. Se enviarán cuando vuelva a ingresar con esta cuenta en este teléfono. ¿Desea cerrar sesión?`)) return;
+    if (n && !(await this.notice.confirm({
+      title: '¿Desea cerrar sesión?', ok: 'Sí, cerrar sesión',
+      text: `Tiene ${n === 1 ? '1 cambio' : n + ' cambios'} sin enviar. ${n === 1 ? 'Se enviará' : 'Se enviarán'} cuando vuelva a ingresar con esta cuenta en este teléfono.`,
+    }))) return;
     // Lo guardado para trabajar sin conexión no queda en el teléfono (la cola sí, para enviarla).
     await this.offline.clearCache();
     this.profile.clear();

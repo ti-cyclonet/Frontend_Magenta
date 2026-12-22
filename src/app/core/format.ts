@@ -23,11 +23,15 @@ export class CopPipe implements PipeTransform {
 export class FechaPipe implements PipeTransform {
   transform(v: string | Date | null | undefined, mode: 'fecha' | 'hora' | 'completa' = 'fecha'): string {
     if (!v) return '—';
-    const d = new Date(v);
+    // Una fecha sola (AAAA-MM-DD) es ese día en Colombia, no la medianoche UTC (sería el día anterior).
+    const d = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T12:00:00-05:00`) : new Date(v);
     if (Number.isNaN(d.getTime())) return '—';
     return (mode === 'hora' ? timeFmt : mode === 'completa' ? dateTimeFmt : dateFmt).format(d);
   }
 }
+
+/** Lo mismo que el pipe, para armar textos en el código. */
+export const formatDate = (v: string | Date | null | undefined) => new FechaPipe().transform(v);
 
 /** 'YYYY-MM' del mes actual en Colombia. */
 export function currentPeriod(now = new Date()): string {
