@@ -32,6 +32,7 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
             <h2>{{ c.name }}</h2>
             <p class="mg-muted">Usted está en este equipo desde el {{ c.joinedAt | fecha }}.</p>
             <p>Las órdenes que le asigne la empresa aparecen en su agenda, con su nombre. La empresa no ve sus clientes propios ni sus trabajos por fuera.</p>
+            <a class="mg-btn mg-btn-sec mg-btn-block" routerLink="/cuenta/mis-pagos"><i class="bi bi-wallet2" aria-hidden="true"></i>Ver mis pagos</a>
             <button type="button" class="mg-btn mg-btn-ghost mg-btn-block" [disabled]="busy()" (click)="leave(c.name)">Retirarme del equipo</button>
           </div>
         } @else {
@@ -60,6 +61,7 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
         }
 
         @if (t.name) {
+          <a class="mg-btn mg-btn-sec mg-btn-block" routerLink="/cuenta/pago-tecnicos"><i class="bi bi-wallet2" aria-hidden="true"></i>Pago a técnicos</a>
           <div class="mg-section"><h2>Técnicos</h2></div>
           @if (t.members.length) {
             <ul class="mg-list">
@@ -109,6 +111,9 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
             <button type="button" class="mg-btn mg-btn-ghost mg-btn-block" [disabled]="busy()" (click)="close()">Cerrar el equipo y volver a trabajar solo</button>
           }
         }
+        @if (!t.company && pastPay()) {
+          <a class="mg-btn mg-btn-ghost mg-btn-block" routerLink="/cuenta/mis-pagos">Ver lo que me pagó una empresa</a>
+        }
       } @else if (loading()) {
         <mg-loading />
       }
@@ -122,6 +127,7 @@ export class TeamPage implements OnInit {
 
   readonly team = signal<Team | null>(null);
   readonly loading = signal(true);
+  readonly pastPay = signal(false);
   readonly busy = signal(false);
   readonly saved = signal(false);
   readonly error = signal<string | null>(null);
@@ -135,6 +141,12 @@ export class TeamPage implements OnInit {
   async ngOnInit() {
     await this.run(this.api.team(), 'No pudimos cargar su equipo.');
     this.loading.set(false);
+    this.loadPast();
+  }
+
+  /** Quien salió de una empresa conserva a la vista lo que le deben o le pagaron. */
+  private loadPast() {
+    if (this.team() && !this.team()!.company) this.api.myPay().subscribe({ next: (list) => this.pastPay.set(list.length > 0), error: () => undefined });
   }
 
   /** Hace la petición, muestra el equipo que quedó y dice si salió bien. */
@@ -223,7 +235,10 @@ export class TeamPage implements OnInit {
 
   async leave(company: string | null) {
     if (!confirm(`¿Desea retirarse de ${company}? Ya no verá sus órdenes.`)) return;
-    if (await this.run(this.api.leaveTeam())) void this.offline.pruneAssigned(false, new Set());
+    if (await this.run(this.api.leaveTeam())) {
+      void this.offline.pruneAssigned(false, new Set());
+      this.loadPast();
+    }
   }
 
   async close() {
