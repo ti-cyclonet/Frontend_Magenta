@@ -92,7 +92,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
             <div class="mg-stat"><span class="mg-stat-value">{{ s.costs | cop }}</span><span class="mg-stat-label">Costos</span></div>
             <div class="mg-stat"><span class="mg-stat-value">{{ s.profit | cop }}</span><span class="mg-stat-label">Utilidad</span></div>
           </div>
-          <p class="mg-small mg-muted" style="margin-top:.5rem">La utilidad ya descuenta la comisión de Magenta ({{ s.commission | cop }}).</p>
+          <p class="mg-small mg-muted" style="margin-top:.5rem">La utilidad ya descuenta la comisión de Magenta ({{ s.commission | cop }}){{ s.technicianPay ? ' y el pago a sus técnicos (' + (s.technicianPay | cop) + ')' : '' }}.</p>
         }
       }
     </div>

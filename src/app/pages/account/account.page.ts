@@ -83,6 +83,16 @@ import { OfflineService } from '../../core/offline/offline.service';
             <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
           </a>
         </li>
+        @if (profile.technician()?.teamName) {
+          <li>
+            <a class="mg-item" routerLink="/cuenta/pago-tecnicos">
+              <span class="mg-item-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span>
+              <span class="mg-item-body"><span class="mg-item-title">Pago a técnicos</span>
+                <span class="mg-item-sub">Cuánto les paga por orden y sus liquidaciones</span></span>
+              <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
+            </a>
+          </li>
+        }
         <li>
           <a class="mg-item" routerLink="/cuenta/cobros">
             <span class="mg-item-icon"><i class="bi bi-cash-coin" aria-hidden="true"></i></span>
