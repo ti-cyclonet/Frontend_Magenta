@@ -59,13 +59,16 @@ export class WorkOrderDetailPage implements OnInit {
   /** La orden es de una empresa que se la asignó a este técnico. */
   readonly assignee = computed(() => this.wo()?.role === 'ASSIGNEE');
   readonly members = signal<TeamMember[]>([]);
+  readonly me = computed(() => this.profile.technician()?.id ?? '');
+  /** La empresa la hace ella misma. */
+  readonly selfAssigned = computed(() => !!this.wo()?.assignedTechnician && this.wo()?.assignedTechnician?.id === this.wo()?.technicianId);
   /** La empresa puede asignar: orden abierta y que no venga de Shotra. */
   readonly canAssign = computed(() => !this.assignee() && this.isOpen() && this.wo()?.source !== 'SHOTRA' && this.members().length > 0);
   /** Avisarle al técnico asignado por WhatsApp. */
   readonly notifyUrl = computed(() => {
     const wo = this.wo();
     const phone = whatsappLink(wo?.assignedTechnician?.phone);
-    if (!wo || !phone) return null;
+    if (!wo || !phone || this.selfAssigned()) return null;
     return `${phone}?text=${encodeURIComponent(`Hola, ${wo.assignedTechnician!.displayName}. Le asigné la orden ${wo.code} (${wo.title}). Véala en Magenta: ${location.origin}/ordenes/${wo.id}`)}`;
   });
 
@@ -73,7 +76,7 @@ export class WorkOrderDetailPage implements OnInit {
     const wo = this.wo();
     const to = select.value || null;
     if (!wo || to === (wo.assignedTechnician?.id ?? null)) return;
-    if (wo.status !== 'SCHEDULED' && wo.assignedTechnician && !confirm(`${wo.assignedTechnician.displayName} ya empezó esta orden. Si la reasigna, dejará de verla. ¿Desea continuar?`)) {
+    if (wo.status !== 'SCHEDULED' && wo.assignedTechnician && !this.selfAssigned() && !confirm(`${wo.assignedTechnician.displayName} ya empezó esta orden. Si la reasigna, dejará de verla. ¿Desea continuar?`)) {
       select.value = wo.assignedTechnician.id;
       return;
     }

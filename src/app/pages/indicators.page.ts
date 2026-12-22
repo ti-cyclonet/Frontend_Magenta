@@ -1,10 +1,11 @@
-import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, Input, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { errorMessage } from '../core/errors';
 import { CopPipe, FechaPipe, formatMoney } from '../core/format';
 import { Indicators } from '../core/models';
 import { RefreshService } from '../core/refresh.service';
+import { TechnicianFilterComponent } from '../shared/technician-filter.component';
 import { ErrorComponent, LoadingComponent } from '../shared/ui';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -18,10 +19,12 @@ const RANGES = [3, 6, 12];
 @Component({
   selector: 'mg-indicators',
   standalone: true,
-  imports: [RouterLink, CopPipe, FechaPipe, ErrorComponent, LoadingComponent],
+  imports: [RouterLink, CopPipe, FechaPipe, ErrorComponent, LoadingComponent, TechnicianFilterComponent],
   template: `
     <div class="mg-page">
       <div class="mg-page-head"><h1>Indicadores</h1></div>
+
+      <mg-technician-filter [value]="who()" [unassigned]="false" [otherName]="names()[who()]" (changed)="setWho($event)" />
 
       <div class="mg-seg" role="group" aria-label="Periodo: últimos meses">
         @for (r of ranges; track r) {
@@ -46,12 +49,32 @@ const RANGES = [3, 6, 12];
             <span class="mg-stat-value">@if (d.rating.average !== null) { <i class="bi bi-star-fill mg-star" aria-hidden="true"></i> }{{ d.rating.average ?? '—' }}</span>
             <span class="mg-stat-label">Calificación @if (d.rating.count) { ({{ d.rating.count }}) }</span>
           </div>
-          <a class="mg-stat mg-stat-link" routerLink="/ordenes" [queryParams]="{ estado: 'SCHEDULED' }">
+          <a class="mg-stat mg-stat-link" routerLink="/ordenes" [queryParams]="{ estado: 'SCHEDULED', tecnico: who() || null }">
             <span class="mg-stat-value">{{ d.open }}</span>
             <span class="mg-stat-label">Abiertas @if (d.overdue) { · <strong class="mg-error-text">{{ d.overdue }} atrasadas</strong> }</span>
           </a>
         </div>
         <p class="mg-small mg-muted" style="margin:.5rem 0 0">A tiempo: terminadas el día programado o antes. Respuesta: la mitad de sus reparaciones las inicia en este tiempo o menos desde que las crea.</p>
+
+        @if (d.team && d.team.length > 1) {
+          <div class="mg-section"><h2>Por técnico</h2></div>
+          <ul class="mg-list">
+            @for (t of d.team; track t.id) {
+              <li>
+                <a class="mg-item" routerLink="/indicadores" [queryParams]="{ tecnico: t.id }">
+                  <span class="mg-item-body">
+                    <span class="mg-item-title">{{ t.self ? 'Usted' : t.name }}@if (!t.active) { <span class="mg-muted"> · retirado</span> }</span>
+                    <span class="mg-item-sub">{{ t.completed }} {{ t.completed === 1 ? 'terminada' : 'terminadas' }} · cobrado {{ t.revenue | cop }}@if (t.pay) { · su pago {{ t.pay | cop }} }</span>
+                    @if (t.onTimeRate !== null || t.rating !== null) {
+                      <span class="mg-item-sub">@if (t.onTimeRate !== null) { A tiempo {{ t.onTimeRate }} % }@if (t.onTimeRate !== null && t.rating !== null) { · }@if (t.rating !== null) { Calificación {{ t.rating }} }</span>
+                    }
+                  </span>
+                  <span class="mg-num"><strong>{{ t.profit | cop }}</strong><br /><span class="mg-small mg-muted">utilidad</span></span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
 
         <div class="mg-section"><h2>Utilidad por mes</h2></div>
         <div class="mg-card">
@@ -129,10 +152,22 @@ const RANGES = [3, 6, 12];
 })
 export class IndicatorsPage implements OnInit {
   private api = inject(ApiService);
+  private router = inject(Router);
   private refresh = inject(RefreshService);
 
   readonly ranges = RANGES;
   readonly months = signal(6);
+  /** Empresa: id de la persona elegida; vacío = todos. */
+  readonly who = signal('');
+  @Input() set tecnico(v: string | undefined) {
+    if ((v ?? '') === this.who()) return;
+    // No dejar a la vista los datos de otra persona mientras cargan.
+    this.data.set(null);
+    this.loading.set(true);
+    this.who.set(v ?? '');
+  }
+  /** Nombres vistos en la comparación, para quien ya no está en el equipo. */
+  readonly names = signal<Record<string, string>>({});
   readonly data = signal<Indicators | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -148,6 +183,7 @@ export class IndicatorsPage implements OnInit {
     let first = true;
     effect(() => {
       const months = this.months();
+      this.who();
       this.refresh.tick();
       if (first) return void (first = false);
       untracked(() => this.load(months, true));
@@ -160,17 +196,27 @@ export class IndicatorsPage implements OnInit {
 
   private load(months: number, silent = false) {
     if (!silent) this.loading.set(true);
-    this.api.indicators(months).subscribe({
+    const who = this.who();
+    this.api.indicators(months, who || undefined).subscribe({
       next: (d) => {
+        // Cambió el filtro mientras llegaba: vale la última consulta.
+        if (who !== this.who() || months !== this.months()) return;
+        if (d.team) this.names.set(Object.fromEntries(d.team.map((t) => [t.id, t.name])));
         this.data.set(d);
         this.error.set(null);
         this.loading.set(false);
       },
       error: (err) => {
         this.loading.set(false);
-        if (!silent || !this.data()) this.error.set(errorMessage(err, 'No pudimos cargar los indicadores.'));
+        if (!silent || !this.data()) {
+          this.error.set(errorMessage(err, 'No pudimos cargar los indicadores.'));
+        }
       },
     });
+  }
+
+  setWho(v: string) {
+    void this.router.navigate([], { queryParams: { tecnico: v || null } });
   }
 
   barHeight(profit: number) {
