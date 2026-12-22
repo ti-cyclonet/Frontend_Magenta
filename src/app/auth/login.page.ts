@@ -81,6 +81,7 @@ import { AVISOS, readAuthState } from './nav-state';
           </form>
 
           <div class="mg-auth-foot">
+            <p><a routerLink="/recuperar" [state]="{ correo: form.value.email }">¿Olvidó su contraseña?</a></p>
             <p>¿Es nuevo en Magenta? <a routerLink="/registro">Cree su cuenta</a></p>
             <p class="mg-small mg-muted">¿Ya usa otra app de CycloNet? Ingrese con el mismo correo y contraseña.</p>
           </div>
