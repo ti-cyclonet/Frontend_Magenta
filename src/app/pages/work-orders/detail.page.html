@@ -76,6 +76,7 @@
             <label for="assign">Asignada a</label>
             <select #assignSel id="assign" class="mg-select" [disabled]="busy()" (change)="assign(assignSel)">
               <option value="" [selected]="!wo.assignedTechnician">Sin asignar</option>
+              <option [value]="me()" [selected]="wo.assignedTechnician?.id === me()">Usted</option>
               @for (m of members(); track m.id) { <option [value]="m.id" [selected]="wo.assignedTechnician?.id === m.id">{{ m.displayName }}</option> }
             </select>
           </div>
@@ -83,7 +84,7 @@
             <div class="mg-actions"><a class="mg-btn mg-btn-sec mg-btn-sm" [href]="n" target="_blank" rel="noopener"><i class="bi bi-whatsapp" aria-hidden="true"></i>Avisarle</a></div>
           }
         } @else {
-          <strong>{{ wo.assignedTechnician?.displayName }}</strong>
+          <strong>{{ selfAssigned() ? 'Usted' : wo.assignedTechnician?.displayName }}</strong>
         }
       </div>
     }

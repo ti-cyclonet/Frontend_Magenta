@@ -83,7 +83,12 @@ export function rateLabel(r: PayRate): string {
   return `${r.value.toLocaleString('es-CO')} % de lo cobrado${r.base === 'NET_COSTS' ? ' menos los costos' : ''}`;
 }
 
+/** Filtro por técnico: las órdenes que nadie tiene (igual que en el backend). */
+export const UNASSIGNED = 'none';
+
 /** Con equipo de trabajo: el técnico ve de qué empresa es la orden; la empresa, a quién se la asignó. */
-export function teamLabel(wo: Pick<WorkOrder, 'role' | 'company' | 'assignedTechnician'>): string | null {
+export function teamLabel(wo: Pick<WorkOrder, 'role' | 'company' | 'assignedTechnician' | 'unassigned' | 'technicianId'>): string | null {
+  if (wo.unassigned) return 'Sin asignar';
+  if (wo.role !== 'ASSIGNEE' && wo.assignedTechnician && wo.assignedTechnician.id === wo.technicianId) return 'Usted';
   return wo.role === 'ASSIGNEE' ? (wo.company?.name ?? 'Empresa') : (wo.assignedTechnician?.displayName ?? null);
 }

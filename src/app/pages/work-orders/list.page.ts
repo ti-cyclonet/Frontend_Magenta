@@ -4,8 +4,9 @@ import { ApiService } from '../../core/api.service';
 import { RefreshService } from '../../core/refresh.service';
 import { errorMessage } from '../../core/errors';
 import { FechaPipe } from '../../core/format';
-import { WORK_ORDER_KIND, WORK_ORDER_STATUS, entries, teamLabel } from '../../core/labels';
+import { UNASSIGNED, WORK_ORDER_KIND, WORK_ORDER_STATUS, entries, teamLabel } from '../../core/labels';
 import { WorkOrder, WorkOrderStatus } from '../../core/models';
+import { TechnicianFilterComponent } from '../../shared/technician-filter.component';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
 
 const PAGE = 30;
@@ -13,17 +14,23 @@ const PAGE = 30;
 @Component({
   selector: 'mg-work-orders',
   standalone: true,
-  imports: [RouterLink, FechaPipe, BadgeComponent, LoadingComponent, ErrorComponent],
+  imports: [RouterLink, FechaPipe, BadgeComponent, LoadingComponent, ErrorComponent, TechnicianFilterComponent],
   template: `
     <div class="mg-page">
       <div class="mg-page-head"><h1>Órdenes de trabajo</h1></div>
 
+      <mg-technician-filter #tech [value]="who()" (changed)="setWho($event)" />
+
+      @if (who() !== none) {
       <div class="mg-chips" role="group" aria-label="Filtrar por estado">
         <button type="button" [attr.aria-pressed]="!filter()" (click)="setFilter(null)">Todas</button>
         @for (s of statuses; track s[0]) {
           <button type="button" [attr.aria-pressed]="filter() === s[0]" (click)="setFilter(s[0])">{{ s[1].label }}</button>
         }
       </div>
+      } @else {
+        <p class="mg-small mg-muted" style="margin-top:0">Órdenes abiertas que nadie tiene, primero las más próximas.</p>
+      }
 
       <mg-error [message]="error()" />
       @if (items().length) {
@@ -43,6 +50,13 @@ const PAGE = 30;
                 </span>
                 <mg-badge [tone]="status[wo.status]" />
               </a>
+              @if (who() === none && tech.members().length) {
+                <select #to class="mg-select" style="margin:.25rem 0 .75rem" [attr.aria-label]="'Asignar ' + wo.title" [disabled]="assigning() === wo.id" (change)="assign(wo, to)">
+                  <option value="">Asignar a…</option>
+                  <option [value]="tech.me()">Usted</option>
+                  @for (m of tech.members(); track m.id) { <option [value]="m.id">{{ m.displayName }}</option> }
+                </select>
+              }
             </li>
           }
         </ul>
@@ -52,13 +66,13 @@ const PAGE = 30;
       } @else if (!loading()) {
         <div class="mg-empty">
           <i class="bi bi-clipboard" aria-hidden="true"></i>
-          {{ filter() ? 'No hay órdenes con ese estado.' : 'Todavía no tiene órdenes de trabajo.' }}
-          @if (!filter()) { <p style="margin-top:.75rem"><a routerLink="/ordenes/nueva">Cree la primera</a></p> }
+          {{ who() === none ? 'Todas las órdenes abiertas tienen técnico.' : filter() ? 'No hay órdenes con ese estado.' : who() ? 'Este técnico no tiene órdenes.' : 'Todavía no tiene órdenes de trabajo.' }}
+          @if (!filter() && !who()) { <p style="margin-top:.75rem"><a routerLink="/ordenes/nueva">Cree la primera</a></p> }
         </div>
       }
       @if (loading()) { <mg-loading /> }
     </div>
-    <a class="mg-fab" routerLink="/ordenes/nueva" aria-label="Nueva orden de trabajo"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>
+    <a class="mg-fab" routerLink="/ordenes/nueva" [queryParams]="{ tecnico: who() || null }" aria-label="Nueva orden de trabajo"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>
   `,
 })
 export class WorkOrdersPage implements OnInit {
@@ -67,11 +81,16 @@ export class WorkOrdersPage implements OnInit {
   private router = inject(Router);
 
   @Input() estado?: string;
+  /** Empresa: id de un técnico o "none" (sin asignar). */
+  @Input() tecnico?: string;
 
   readonly team = teamLabel;
   readonly status = WORK_ORDER_STATUS;
   readonly kind = WORK_ORDER_KIND;
   readonly statuses = entries(WORK_ORDER_STATUS);
+  readonly none = UNASSIGNED;
+  readonly who = signal('');
+  readonly assigning = signal<string | null>(null);
   readonly filter = signal<WorkOrderStatus | null>(null);
   readonly items = signal<WorkOrder[]>([]);
   readonly loading = signal(false);
@@ -89,22 +108,57 @@ export class WorkOrdersPage implements OnInit {
   }
 
   ngOnInit() {
+    this.who.set(this.tecnico ?? '');
     if (this.estado && this.estado in WORK_ORDER_STATUS) this.filter.set(this.estado as WorkOrderStatus);
     this.load(true);
   }
 
   setFilter(s: WorkOrderStatus | null) {
     this.filter.set(s);
-    this.router.navigate([], { queryParams: { estado: s }, replaceUrl: true });
+    this.sync();
+  }
+
+  setWho(v: string) {
+    this.who.set(v);
+    // Sin asignar solo hay abiertas: el filtro por estado no aplica.
+    if (v === UNASSIGNED) this.filter.set(null);
+    this.sync();
+  }
+
+  private sync() {
+    this.router.navigate([], { queryParams: { estado: this.filter(), tecnico: this.who() || null }, replaceUrl: true });
+    this.items.set([]);
     this.load(true);
+  }
+
+  /** Reparte desde la lista: la orden asignada sale de «Sin asignar». */
+  assign(wo: WorkOrder, select: HTMLSelectElement) {
+    if (!select.value) return;
+    this.assigning.set(wo.id);
+    this.error.set(null);
+    this.api.assign(wo.id, select.value).subscribe({
+      next: () => {
+        this.items.update((l) => l.filter((x) => x.id !== wo.id));
+        this.assigning.set(null);
+        if (!this.items().length && this.more()) this.load(true);
+      },
+      error: (err) => {
+        select.value = '';
+        this.assigning.set(null);
+        this.error.set(errorMessage(err, 'No pudimos asignar la orden.'));
+      },
+    });
   }
 
   load(reset: boolean, silent = false) {
     if (!silent) this.loading.set(true);
     if (!silent) this.error.set(null);
     const skip = reset ? 0 : this.items().length;
-    this.api.workOrders({ status: this.filter() ?? undefined, take: PAGE, skip }).subscribe({
+    const asked = `${this.filter()}|${this.who()}`;
+    this.api.workOrders({ status: this.filter() ?? undefined, assignee: this.who() || undefined, take: PAGE, skip }).subscribe({
       next: (list) => {
+        // Cambió el filtro mientras llegaba: vale la última consulta.
+        if (asked !== `${this.filter()}|${this.who()}`) return;
         this.items.set(reset ? list : [...this.items(), ...list]);
         this.more.set(list.length === PAGE);
         this.loading.set(false);
