@@ -6,9 +6,12 @@ import { ApiService, WorkOrderInput } from '../../core/api.service';
 import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { dateTimeInputToIso, isoToDateTimeInput, newId } from '../../core/format';
+import { GeoPoint, pointOf } from '../../core/map';
+import { safeReturn } from '../../core/nav';
 import { WORK_ORDER_KIND, entries } from '../../core/labels';
 import { ProfileStore } from '../../core/profile.store';
 import { Client, Equipment, TeamMember, WorkOrderDetail, WorkOrderKind } from '../../core/models';
+import { LocationFieldComponent } from '../../shared/location-field.component';
 import { ErrorComponent, LoadingComponent } from '../../shared/ui';
 
 const DURATIONS = [
@@ -25,7 +28,7 @@ const DURATIONS = [
 @Component({
   selector: 'mg-work-order-form',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, ErrorComponent, LoadingComponent],
+  imports: [ReactiveFormsModule, RouterLink, ErrorComponent, LoadingComponent, LocationFieldComponent],
   template: `
     <div class="mg-page">
       <div class="mg-page-head">
@@ -110,6 +113,7 @@ const DURATIONS = [
             <input id="address" class="mg-input" formControlName="address" maxlength="240" autocomplete="street-address" />
             <span class="mg-hint">Si la deja vacía, se usa la del cliente.</span>
           </div>
+          <mg-location-field [(value)]="point" [hint]="id ? 'Si cambia la dirección, revísela.' : 'Márquela solo si no es donde el cliente.'" />
 
           @if (isCompany()) {
             @if (!id && members().length) {
@@ -148,6 +152,8 @@ export class WorkOrderFormPage implements OnInit {
   private profile = inject(ProfileStore);
 
   @Input() id?: string;
+  @Input() volver?: string;
+  point: GeoPoint | null = null;
   @Input() cliente?: string;
   @Input() equipo?: string;
   /** Fecha y hora sugeridas (desde la agenda): AAAA-MM-DDTHH:mm. */
@@ -190,6 +196,7 @@ export class WorkOrderFormPage implements OnInit {
           return;
         }
         this.editing.set(wo);
+        this.point = pointOf(wo);
         this.form.patchValue({
           clientId: wo.clientId,
           kind: wo.kind,
@@ -252,6 +259,8 @@ export class WorkOrderFormPage implements OnInit {
       scheduledAt: dateTimeInputToIso(v.scheduledAt),
       durationMinutes: v.durationMinutes ?? undefined,
       address: v.address?.trim() || undefined,
+      latitude: this.point?.lat ?? (this.id ? null : undefined),
+      longitude: this.point?.lng ?? (this.id ? null : undefined),
       // null quita el valor que había; al crear, sin valor no se envía.
       agreedAmount: !this.isCompany() ? undefined : v.agreedAmount != null ? Math.round(Number(v.agreedAmount) * 100) / 100 : this.id ? null : undefined,
     };
@@ -260,7 +269,7 @@ export class WorkOrderFormPage implements OnInit {
     try {
       if (this.id) {
         await firstValueFrom(this.api.updateWorkOrder(this.id, data));
-        await this.router.navigate(['/ordenes', this.id]);
+        await this.router.navigateByUrl(safeReturn(this.volver) ?? `/ordenes/${this.id}`);
         this.notice.done('Guardamos los cambios.');
       } else {
         const wo = await firstValueFrom(

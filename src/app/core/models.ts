@@ -261,6 +261,8 @@ export interface WorkOrder {
   scheduledAt: string | null;
   durationMinutes: number | null;
   address: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   status: WorkOrderStatus;
   startedAt: string | null;
   completedAt: string | null;
@@ -297,7 +299,7 @@ export interface WorkOrder {
   clientRatingComment?: string | null;
   clientRatedAt?: string | null;
   createdAt: string;
-  client?: { id: string; name: string; phone: string | null };
+  client?: { id: string; name: string; phone: string | null; address?: string | null };
   equipment?: { id: string; name: string } | null;
 }
 

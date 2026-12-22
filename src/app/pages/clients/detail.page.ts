@@ -2,6 +2,7 @@ import { Component, Input, OnInit, computed, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { directionsUrl, pointOf } from '../../core/map';
 import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { BiPipe, FechaPipe, whatsappLink } from '../../core/format';
@@ -121,8 +122,7 @@ export class ClientDetailPage implements OnInit {
   readonly whatsapp = computed(() => whatsappLink(this.client()?.phone));
   readonly mapsUrl = computed(() => {
     const c = this.client();
-    const q = [c?.address, c?.city].filter(Boolean).join(', ');
-    return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : null;
+    return directionsUrl(pointOf(c), [c?.address, c?.city].filter(Boolean).join(', '));
   });
 
   ngOnInit() {

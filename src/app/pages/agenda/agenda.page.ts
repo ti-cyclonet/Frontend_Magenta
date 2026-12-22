@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { FechaPipe } from '../../core/format';
-import { UNASSIGNED, WORK_ORDER_STATUS, teamLabel } from '../../core/labels';
+import { UNASSIGNED, WORK_ORDER_STATUS, belongsTo, teamLabel } from '../../core/labels';
 import { PlanVisit, WorkOrder } from '../../core/models';
 import { catchError, forkJoin, of } from 'rxjs';
 
@@ -49,7 +49,10 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   imports: [RouterLink, FechaPipe, BadgeComponent, ErrorComponent, TechnicianFilterComponent],
   template: `
     <div class="mg-page mg-agenda">
-      <div class="mg-page-head"><h1>Agenda</h1></div>
+      <div class="mg-page-head">
+        <h1>Agenda</h1>
+        <a class="mg-btn mg-btn-sec mg-btn-sm" routerLink="/agenda/mapa" [queryParams]="{ fecha: mapDay(), tecnico: who() || null }"><i class="bi bi-map" aria-hidden="true"></i>Mapa</a>
+      </div>
 
       <div class="mg-cal-bar">
         <div class="mg-seg" role="group" aria-label="Ver la agenda por">
@@ -222,6 +225,8 @@ export class AgendaPage implements OnInit, OnDestroy {
   });
 
   readonly stepLabel = computed(() => ({ dia: 'el día', semana: 'la semana', mes: 'el mes' })[this.mode()]);
+  /** El mapa abre en el día que se ve; desde la semana o el mes de hoy, en hoy. */
+  readonly mapDay = computed(() => (this.mode() !== 'dia' && this.showsToday() ? this.todayKey() : this.anchor()));
   readonly showsToday = computed(() => this.days().includes(this.todayKey()) && (this.mode() !== 'mes' || sameMonth(this.anchor(), this.todayKey())));
 
   /** Lo del técnico elegido. Las visitas planeadas salen con su técnico fijo; sin él, solo en «Todos». */
@@ -229,12 +234,7 @@ export class AgendaPage implements OnInit, OnDestroy {
     const who = this.who();
     if (!who) return this.items();
     const me = this.profile.technician()?.id;
-    return this.items().filter((wo) => {
-      if (wo.planned) return wo.assignedTechnician?.id === who;
-      if (wo.role === 'ASSIGNEE') return false;
-      if (who === UNASSIGNED) return !!wo.unassigned;
-      return who === me ? !wo.unassigned && (!wo.assignedTechnician || wo.assignedTechnician.id === me) : wo.assignedTechnician?.id === who;
-    });
+    return this.items().filter((wo) => (wo.planned ? wo.assignedTechnician?.id === who : belongsTo(wo, who, me)));
   });
 
   private readonly byDay = computed(() => {

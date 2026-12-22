@@ -5,12 +5,11 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService, EquipmentInput } from '../../core/api.service';
 import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
+import { safeReturn } from '../../core/nav';
 import { BiPipe, dateInputToIso, isoToDateInput, newId } from '../../core/format';
 import { EQUIPMENT_STATUS, entries } from '../../core/labels';
 import { Client, EquipmentStatus, EquipmentType, FieldDef } from '../../core/models';
 import { ErrorComponent, LoadingComponent } from '../../shared/ui';
-
-const safeReturn = (v?: string) => (v && v.startsWith('/') && !v.startsWith('//') ? v : null);
 
 /**
  * Alta y edición de un equipo. Los campos extra salen del tipo de equipo
