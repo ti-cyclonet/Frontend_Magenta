@@ -228,7 +228,7 @@ export class TeamPage implements OnInit {
   }
 
   async remove(m: TeamMember) {
-    if (!(await this.notice.confirm({ title: `¿Desea retirar a ${m.displayName} de su equipo?`, text: 'Sus órdenes programadas quedan sin asignar.', ok: 'Sí, retirar', danger: true }))) return;
+    if (!(await this.notice.confirm({ title: `¿Desea retirar a ${m.displayName} de su equipo?`, text: 'Sus órdenes programadas y sus mantenimientos recurrentes quedan sin asignar.', ok: 'Sí, retirar', danger: true }))) return;
     if (await this.run(this.api.removeTeamMember(m.id))) this.notice.done(`${m.displayName} ya no está en su equipo.`);
   }
 

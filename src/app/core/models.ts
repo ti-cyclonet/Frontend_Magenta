@@ -184,6 +184,9 @@ export interface Equipment {
 /** Visita futura de un mantenimiento recurrente (aún sin orden). */
 export interface PlanVisit {
   planId: string;
+  technicianId?: string;
+  /** Empresa: técnico fijo; la orden nacerá asignada a él. */
+  assignedTechnician?: { id: string; displayName: string } | null;
   dueAt: string;
   durationMinutes: number | null;
   title: string;
@@ -202,6 +205,8 @@ export interface MaintenancePlan {
   leadDays: number;
   title: string | null;
   active: boolean;
+  /** Empresa: técnico fijo de las órdenes del plan. */
+  assignedTechnician?: { id: string; displayName: string } | null;
 }
 
 export interface EquipmentDetail extends Equipment {
