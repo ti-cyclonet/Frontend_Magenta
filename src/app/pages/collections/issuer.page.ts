@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { DOCUMENT_TYPE, entries } from '../../core/labels';
 import { SignaturePadComponent } from '../../shared/signature-pad.component';
@@ -79,9 +80,6 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
             <span class="mg-hint">Si ya lleva un consecutivo, escriba el que sigue. Después sube solo.</span>
           </div>
           <mg-error [message]="error()" />
-          @if (saved()) {
-            <div class="mg-alert mg-alert-ok" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i><span>Guardamos sus datos.</span></div>
-          }
           <button type="submit" class="mg-btn" [disabled]="busy()">{{ busy() ? 'Guardando…' : orden ? 'Guardar y seguir' : 'Guardar' }}</button>
         </form>
       }
@@ -90,6 +88,7 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
 })
 export class IssuerPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private router = inject(Router);
   private fb = inject(FormBuilder);
 
@@ -99,7 +98,6 @@ export class IssuerPage implements OnInit {
   readonly types = entries(DOCUMENT_TYPE);
   readonly loading = signal(true);
   readonly busy = signal(false);
-  readonly saved = signal(false);
   readonly error = signal<string | null>(null);
   readonly signatureUrl = signal<string | null>(null);
   /** Está haciendo una firma nueva en vez de la guardada. */
@@ -140,7 +138,6 @@ export class IssuerPage implements OnInit {
   }
 
   async save() {
-    this.saved.set(false);
     const c = this.form.controls;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -174,9 +171,8 @@ export class IssuerPage implements OnInit {
       }
       if (this.orden) {
         await this.router.navigate(['/ordenes', this.orden, 'cobro']);
-        return;
       }
-      this.saved.set(true);
+      this.notice.done('Guardamos sus datos.');
     } catch (err) {
       this.error.set(errorMessage(err, 'No se pudo guardar. Intente de nuevo.'));
     } finally {
@@ -185,14 +181,14 @@ export class IssuerPage implements OnInit {
   }
 
   async removeSignature() {
-    if (!confirm('¿Desea quitar su firma? Las cuentas de cobro que ya hizo la conservan.')) return;
+    if (!(await this.notice.confirm({ title: '¿Desea quitar su firma?', text: 'Las cuentas de cobro que ya hizo la conservan.', ok: 'Sí, quitar', danger: true }))) return;
     this.busy.set(true);
     this.error.set(null);
-    this.saved.set(false);
     try {
       await firstValueFrom(this.api.removeIssuerSignature());
       this.signatureUrl.set(null);
       this.resign.set(false);
+      this.notice.done('Quitamos su firma.');
     } catch (err) {
       this.error.set(errorMessage(err, 'No se pudo quitar la firma. Intente de nuevo.'));
     } finally {

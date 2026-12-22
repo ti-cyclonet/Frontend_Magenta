@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { CopPipe, FechaPipe, formatMoney, whatsappLink } from '../../core/format';
 import { settlementTone } from '../../core/labels';
@@ -72,6 +73,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
 })
 export class SettlementPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   private router = inject(Router);
   @Input() id = '';
   readonly tone = settlementTone;
@@ -104,11 +106,12 @@ export class SettlementPage implements OnInit {
   }
 
   async paid(paid: boolean) {
-    if (!paid && !confirm('¿Desea marcarla como no pagada? El técnico la verá pendiente.')) return;
+    if (!paid && !(await this.notice.confirm({ title: '¿Desea marcarla como no pagada?', text: 'El técnico la verá pendiente.', ok: 'Sí, no está pagada' }))) return;
     this.busy.set(true);
     this.error.set(null);
     try {
       this.data.set(await firstValueFrom(this.api.settlementPaid(this.id, paid, this.reference.trim() || undefined)));
+      this.notice.done(paid ? 'Liquidación marcada como pagada.' : 'Liquidación marcada como no pagada.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
@@ -117,12 +120,13 @@ export class SettlementPage implements OnInit {
   }
 
   async void() {
-    if (!confirm('¿Desea anular esta liquidación? Sus órdenes vuelven a quedar por liquidar.')) return;
+    if (!(await this.notice.confirm({ title: '¿Desea anular esta liquidación?', text: 'Sus órdenes vuelven a quedar por liquidar.', ok: 'Sí, anular', danger: true }))) return;
     this.busy.set(true);
     this.error.set(null);
     try {
       await firstValueFrom(this.api.voidSettlement(this.id));
       await this.router.navigate(this.back(), { replaceUrl: true });
+      this.notice.done('Liquidación anulada.');
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {

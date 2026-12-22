@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { BiPipe, CopPipe, FechaPipe, newId, whatsappLink } from '../../core/format';
 import { COST_KIND, EQUIPMENT_STATUS, WORK_ORDER_KIND, WORK_ORDER_STATUS, entries } from '../../core/labels';
@@ -23,6 +24,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
 })
 export class WorkOrderDetailPage implements OnInit {
   private api = inject(ApiService);
+  private notice = inject(NoticeService);
   readonly offline = inject(OfflineService);
   private fb = inject(FormBuilder);
 
@@ -76,11 +78,14 @@ export class WorkOrderDetailPage implements OnInit {
     const wo = this.wo();
     const to = select.value || null;
     if (!wo || to === (wo.assignedTechnician?.id ?? null)) return;
-    if (wo.status !== 'SCHEDULED' && wo.assignedTechnician && !this.selfAssigned() && !confirm(`${wo.assignedTechnician.displayName} ya empezó esta orden. Si la reasigna, dejará de verla. ¿Desea continuar?`)) {
+    if (wo.status !== 'SCHEDULED' && wo.assignedTechnician && !this.selfAssigned() && !(await this.notice.confirm({
+      title: '¿Desea reasignar la orden?', text: `${wo.assignedTechnician.displayName} ya la empezó. Si la reasigna, dejará de verla.`, ok: 'Sí, reasignar',
+    }))) {
       select.value = wo.assignedTechnician.id;
       return;
     }
-    await this.run(() => firstValueFrom(this.api.assign(wo.id, to)));
+    const name = select.selectedOptions[0]?.text.trim();
+    await this.run(() => firstValueFrom(this.api.assign(wo.id, to)), !to ? 'La orden quedó sin asignar.' : to === wo.technicianId ? 'La orden quedó a su nombre.' : `Orden asignada a ${name}.`);
     // Si no se pudo, el selector vuelve a mostrar lo que vale.
     if (this.error()) select.value = wo.assignedTechnician?.id ?? '';
   }
@@ -184,7 +189,7 @@ export class WorkOrderDetailPage implements OnInit {
   }
 
   async setStatus(status: 'IN_PROGRESS' | 'ON_HOLD') {
-    await this.run(() => firstValueFrom(this.api.changeStatus(this.id, status)));
+    await this.run(() => firstValueFrom(this.api.changeStatus(this.id, status)), status === 'IN_PROGRESS' ? 'Orden en curso.' : 'Orden en pausa.');
   }
 
   openCancel() {
@@ -196,7 +201,7 @@ export class WorkOrderDetailPage implements OnInit {
     const reason = this.cancelReason().trim();
     if (reason.length < 3) return;
     this.cancelDialog?.nativeElement.close();
-    await this.run(() => firstValueFrom(this.api.changeStatus(this.id, 'CANCELLED', reason)));
+    await this.run(() => firstValueFrom(this.api.changeStatus(this.id, 'CANCELLED', reason)), 'Orden cancelada.');
   }
 
   async addCost() {
@@ -228,6 +233,7 @@ export class WorkOrderDetailPage implements OnInit {
       this.costForm.reset({ kind: v.kind, description: '', quantity: 1, unitCost: null });
       this.addingCost.set(false);
       this.load();
+      this.notice.done('Costo agregado.');
     } catch (err) {
       this.costError.set(errorMessage(err));
     } finally {
@@ -236,8 +242,8 @@ export class WorkOrderDetailPage implements OnInit {
   }
 
   async removeCost(costId: string) {
-    if (!confirm('¿Desea quitar este costo?')) return;
-    await this.run(() => firstValueFrom(this.api.removeCost(this.id, costId)));
+    if (!(await this.notice.confirm({ title: '¿Desea quitar este costo?', ok: 'Sí, quitar', danger: true }))) return;
+    await this.run(() => firstValueFrom(this.api.removeCost(this.id, costId)), 'Costo quitado.');
   }
 
   checkValue(value: unknown, type: string, unit?: string): string {
@@ -307,6 +313,7 @@ export class WorkOrderDetailPage implements OnInit {
       await firstValueFrom(this.api.revokeReportLink(wo.id));
       this.wo.update((w) => (w ? { ...w, reportToken: null, reportTokenExpiresAt: null } : w));
       this.manualUrl.set(null);
+      this.notice.done('El enlace del informe ya no funciona.');
     } catch (err) {
       this.linkError.set(errorMessage(err, 'No se pudo desactivar el enlace.'));
     } finally {
@@ -315,12 +322,13 @@ export class WorkOrderDetailPage implements OnInit {
     }
   }
 
-  private async run(action: () => Promise<unknown>) {
+  private async run(action: () => Promise<unknown>, done?: string) {
     this.busy.set(true);
     this.error.set(null);
     try {
       await action();
       this.load();
+      if (done) this.notice.done(done);
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {
