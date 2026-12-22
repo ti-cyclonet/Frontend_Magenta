@@ -571,3 +571,22 @@ button.mg-item:hover { border-color: var(--mg-azul); }
 }
 .mg-ev-row.is-planned { border-left-style: dashed; }
 .mg-dot.is-planned { background: transparent; box-shadow: inset 0 0 0 2px var(--mg-tone); }
+
+/* ─── Mapas (Leaflet) ───────────────────────────────────────────────────────── */
+.mg-map { position: relative; z-index: 0; border: 1px solid var(--mg-borde); border-radius: 14px; overflow: hidden; background: var(--mg-fondo-suave); font: inherit; }
+.mg-map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 1.4rem; background: var(--mg-fondo); color: var(--mg-tinta); border-color: var(--mg-borde); }
+.mg-map .leaflet-control-attribution { background: var(--mg-fondo); color: var(--mg-gris); }
+.mg-map .leaflet-control-attribution a { color: var(--mg-azul-ui); }
+[data-theme="dark"] .mg-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
+.mg-pin { position: relative; width: 44px; height: 44px; display: flex; justify-content: center; }
+.mg-pin-head {
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: var(--mg-tone); color: var(--mg-fondo); border: 2px solid var(--mg-fondo); box-shadow: 0 1px 4px rgb(0 0 0 / .45);
+  font: 700 .9rem var(--mg-font-ui);
+}
+.mg-pin-head::after { content: ''; position: absolute; top: 31px; border: 6px solid transparent; border-top: 9px solid var(--mg-tone); border-bottom: 0; }
+.mg-pin-label {
+  position: absolute; top: 41px; max-width: 96px; padding: 0 .35rem; border-radius: 6px; background: var(--mg-fondo); color: var(--mg-tinta);
+  font: 700 .75rem/1.5 var(--mg-font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 3px rgb(0 0 0 / .35);
+}
+.mg-pin.is-selected .mg-pin-head { outline: 3px solid var(--mg-tinta); }

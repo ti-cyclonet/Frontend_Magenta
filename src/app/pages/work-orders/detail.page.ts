@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { directionsUrl, pointOf } from '../../core/map';
 import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { BiPipe, CopPipe, FechaPipe, newId, whatsappLink } from '../../core/format';
@@ -95,10 +96,7 @@ export class WorkOrderDetailPage implements OnInit {
     return s === 'SCHEDULED' || s === 'IN_PROGRESS' || s === 'ON_HOLD';
   });
   readonly whatsapp = computed(() => whatsappLink(this.wo()?.client.phone));
-  readonly mapsUrl = computed(() => {
-    const a = this.wo()?.address;
-    return a ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}` : null;
-  });
+  readonly mapsUrl = computed(() => directionsUrl(pointOf(this.wo()), this.wo()?.address));
   /** Respuestas del checklist del tipo de equipo, para mostrarlas al terminar. */
   readonly checklist = computed(() => {
     const wo = this.wo();
