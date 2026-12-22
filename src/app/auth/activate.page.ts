@@ -44,6 +44,7 @@ import { readAuthState } from './nav-state';
           </button>
         </form>
         <div class="mg-auth-foot">
+          <p><a routerLink="/recuperar" [state]="{ correo: form.value.email }">¿Olvidó su contraseña?</a></p>
           <p>¿No tiene cuenta CycloNet? <a routerLink="/registro">Cree una</a></p>
           <p><a routerLink="/ingresar">Volver a ingresar</a></p>
         </div>

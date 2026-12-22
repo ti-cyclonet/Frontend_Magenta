@@ -23,6 +23,19 @@ export const routes: Routes = [
     title: 'Activar Magenta · Magenta',
     loadComponent: () => import('./auth/activate.page').then((m) => m.ActivatePage),
   },
+  {
+    path: 'recuperar',
+    canActivate: [guestGuard],
+    title: 'Recuperar contraseña · Magenta',
+    loadComponent: () => import('./auth/forgot.page').then((m) => m.ForgotPage),
+  },
+  // Enlace del correo de recuperación de Authoriza (…/reset-password?token=): sirve con o sin sesión.
+  { path: 'reset-password', redirectTo: 'restablecer' },
+  {
+    path: 'restablecer',
+    title: 'Contraseña nueva · Magenta',
+    loadComponent: () => import('./auth/reset.page').then((m) => m.ResetPage),
+  },
   // Invitación al equipo de una empresa: se ve sin sesión.
   {
     path: 'invitacion/:token',
