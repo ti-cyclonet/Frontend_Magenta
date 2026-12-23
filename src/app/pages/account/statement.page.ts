@@ -5,7 +5,7 @@ import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { CopPipe, FechaPipe } from '../../core/format';
 import { CHARGE_STATUS, Tone } from '../../core/labels';
-import { Statement } from '../../core/models';
+import { ChargeStatus, Statement } from '../../core/models';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
 
 /**
@@ -40,6 +40,9 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
           } @else {
             <p>Lleva <strong>{{ s.accruedTotal | cop }}</strong>. En el corte del {{ s.nextCutoff | fecha }} se factura todo lo acumulado
               si llega a {{ s.billingThreshold | cop }} o más, sin importar cuánto lo supere. Si no llega, sigue acumulando para el mes siguiente.</p>
+          }
+          @if (s.onlinePendingTotal) {
+            <p>Además, {{ s.onlinePendingTotal | cop }} se descontarán de cobros en línea que sus clientes todavía no pagan. No van en la factura.</p>
           }
           @if (s.invoicedTotal > 0) {
             <div class="mg-alert mg-alert-warn" style="margin:0"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
@@ -76,7 +79,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/u
                   <span class="mg-item-title">{{ c.workOrderTitle }}</span>
                   <span class="mg-item-sub">{{ c.workOrderCode }} · {{ c.ratePercent }} % de {{ c.grossAmount | cop }}</span>
                   @if (c.uncappedAmount) { <span class="mg-item-sub">Sin el tope del mes: {{ c.uncappedAmount | cop }}</span> }
-                  <mg-badge [tone]="c.uncappedAmount && !c.commissionAmount ? free : status[c.status]" />
+                  <mg-badge [tone]="c.uncappedAmount && !c.commissionAmount ? free : c.online ? online[c.status] : status[c.status]" />
                 </span>
                 <strong class="mg-num">{{ c.commissionAmount | cop }}</strong>
               </li>
@@ -97,6 +100,13 @@ export class StatementPage implements OnInit {
   readonly status = CHARGE_STATUS;
   /** El tope del mes la dejó en cero. */
   readonly free: Tone = { label: 'Sin comisión por el tope', icon: 'bi-check-circle', tone: 'ok' };
+  /** Comisión que se cobra con el pago en línea, no con la factura. */
+  readonly online: Record<ChargeStatus, Tone> = {
+    ...CHARGE_STATUS,
+    ACCRUED: { label: 'Se descuenta al pagar en línea', icon: 'bi-qr-code', tone: 'azul' },
+    PAID: { label: 'Descontada del pago en línea', icon: 'bi-check-circle', tone: 'ok' },
+    WAIVED: { label: 'Anulada: se devolvió el pago', icon: 'bi-arrow-counterclockwise', tone: 'gris' },
+  };
   readonly company = computed(() => (this.st()?.capUsage?.length ?? 0) > 1);
   readonly factonetUrl = environment.factonetUrl;
   readonly st = signal<Statement | null>(null);

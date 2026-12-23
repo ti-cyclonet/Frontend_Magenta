@@ -464,6 +464,31 @@ export interface WorkOrderDetail extends WorkOrder {
   totals: { revenue: number; costs: number; commission: number; technicianPay?: number; profit: number } | null;
 }
 
+/** Cobro en línea (Mercado Pago): si está encendido y si el técnico conectó su cuenta. */
+export interface OnlinePaymentsStatus {
+  available: boolean;
+  connected: boolean;
+  needsReconnect: boolean;
+  connectedAt: string | null;
+  ratePercent: number | null;
+  monthlyCap: number | null;
+}
+
+export interface OnlineCharge {
+  id: string;
+  status: 'CREATED' | 'PAID' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED';
+  amount: number;
+  /** Comisión de Magenta que se descuenta del pago. */
+  fee: number;
+  checkoutUrl: string | null;
+  expiresAt: string;
+  processing: boolean;
+  rejected: boolean;
+  paidTwice: boolean;
+  paidAt: string | null;
+  refundedAt: string | null;
+}
+
 export interface MonthSummary {
   period: string;
   completedCount: number;
@@ -484,6 +509,10 @@ export interface Statement {
   nextCutoff: string;
   billingThreshold: number;
   accruedTotal: number;
+  /** Apartada por cobros en línea abiertos: se descuenta del pago. */
+  onlinePendingTotal?: number;
+  /** Tasa vigente de la comisión. */
+  ratePercent?: number | null;
   invoicedTotal: number;
   paidTotal: number;
   /** Tope de comisión por técnico y mes; null = sin tope. */
@@ -500,6 +529,8 @@ export interface Statement {
     uncappedAmount?: number | null;
     periodKey: string;
     status: ChargeStatus;
+    /** Se cobra (o se cobró) con el pago en línea. */
+    online?: boolean;
     invoicedAt: string | null;
     paidAt: string | null;
   }[];

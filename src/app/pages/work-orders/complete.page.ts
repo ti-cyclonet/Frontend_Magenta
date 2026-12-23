@@ -74,7 +74,22 @@ export class CompleteWorkOrderPage implements OnInit {
     return wo?.role === 'ASSIGNEE' && wo.source !== 'SHOTRA' && wo.agreedAmount != null ? wo.agreedAmount : null;
   });
 
+  /** Tasa de la comisión, para avisar si el valor deja pérdida (null: no se pudo leer). */
+  private readonly rate = signal<number | null>(null);
+
+  /** Lo que perdería el dueño de la orden con el valor escrito; null si no pierde o si no cobró. */
+  loss(): { amount: number; costs: number; fee: number } | null {
+    const wo = this.wo();
+    const charged = Number(this.chargedAmount) || 0;
+    if (!wo?.totals || charged <= 0) return null;
+    const costs = wo.totals.costs;
+    const fee = Math.round((charged * (this.rate() ?? 0)) / 100);
+    const amount = costs + fee - charged;
+    return amount > 0 ? { amount, costs, fee } : null;
+  }
+
   async ngOnInit() {
+    this.api.statement().subscribe({ next: (s) => this.rate.set(s.ratePercent ?? null), error: () => undefined });
     try {
       const wo = await firstValueFrom(this.api.workOrder(this.id));
       if (wo.status === 'COMPLETED' || wo.status === 'CANCELLED') {

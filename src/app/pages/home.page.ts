@@ -10,11 +10,12 @@ import { homeAlerts } from '../core/home-alerts';
 import { Equipment, MonthSummary, Statement, WorkOrder } from '../core/models';
 import { ProfileStore } from '../core/profile.store';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
+import { ProfitSummaryComponent } from '../shared/profit-summary.component';
 
 @Component({
   selector: 'mg-home',
   standalone: true,
-  imports: [BiPipe, RouterLink, CopPipe, FechaPipe, BadgeComponent, LoadingComponent, ErrorComponent],
+  imports: [ProfitSummaryComponent, BiPipe, RouterLink, CopPipe, FechaPipe, BadgeComponent, LoadingComponent, ErrorComponent],
   template: `
     <div class="mg-page">
       <h1>{{ greeting() }}</h1>
@@ -104,13 +105,7 @@ import { BadgeComponent, ErrorComponent, LoadingComponent } from '../shared/ui';
 
         @if (summary(); as s) {
           <div class="mg-section"><h2>Este mes</h2><a routerLink="/indicadores" class="mg-small">Ver indicadores</a></div>
-          <div class="mg-stats">
-            <div class="mg-stat"><span class="mg-stat-value">{{ s.completedCount }}</span><span class="mg-stat-label">Órdenes terminadas</span></div>
-            <div class="mg-stat"><span class="mg-stat-value">{{ s.revenue | cop }}</span><span class="mg-stat-label">Cobrado</span></div>
-            <div class="mg-stat"><span class="mg-stat-value">{{ s.costs | cop }}</span><span class="mg-stat-label">Costos</span></div>
-            <div class="mg-stat"><span class="mg-stat-value">{{ s.profit | cop }}</span><span class="mg-stat-label">Utilidad</span></div>
-          </div>
-          <p class="mg-small mg-muted" style="margin-top:.5rem">La utilidad ya descuenta la comisión de Magenta ({{ s.commission | cop }}){{ s.technicianPay ? ' y el pago a sus técnicos (' + (s.technicianPay | cop) + ')' : '' }}.</p>
+          <mg-profit-summary [count]="s.completedCount" [revenue]="s.revenue" [costs]="s.costs" [commission]="s.commission" [technicianPay]="s.technicianPay ?? 0" [profit]="s.profit" />
         }
       }
     </div>

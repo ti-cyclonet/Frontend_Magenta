@@ -278,7 +278,7 @@
           }
         </ul>
       } @else if (!addingCost()) {
-        <p class="mg-muted mg-small">Registre repuestos, desplazamientos y otros gastos{{ assignee() ? ' de este trabajo. La empresa los verá.' : ' para conocer la utilidad del trabajo.' }}</p>
+        <p class="mg-muted mg-small">Registre repuestos, desplazamientos y otros gastos{{ assignee() ? ' de este trabajo. La empresa los verá.' : ' para saber cuánto le queda de este trabajo.' }}</p>
       }
 
       @if (wo.partOrders?.length) {
@@ -297,7 +297,7 @@
         @if (wo.technicianPay; as p) {
           <div class="mg-total-row"><span>Pago a {{ wo.assignedTechnician?.displayName || 'técnico' }}{{ p.status === 'PAID' ? ' (pagado)' : '' }}</span><span>{{ p.amount === null ? 'Sin tarifa' : '− ' + (p.amount | cop) }}</span></div>
         }
-        <div class="mg-total-row is-main"><span>Utilidad</span><span>{{ totals.profit | cop }}</span></div>
+        <div class="mg-total-row is-main"><span>{{ totals.profit < 0 ? 'Su pérdida' : 'Su ganancia' }}</span><span [class.mg-error-text]="totals.profit < 0">{{ totals.profit | cop }}</span></div>
         @if (isOpen()) { <p class="mg-small mg-muted" style="margin:.5rem 0 0">El valor cobrado y la comisión se registran al terminar la orden.</p> }
       </div>
       } @else if ((wo.chargedAmount ?? wo.agreedAmount) != null) {
@@ -313,10 +313,7 @@
           <i class="bi bi-cash-coin" aria-hidden="true"></i>@if (wo.collectionAccounts?.[0]; as a) {Cuenta de cobro N.º {{ a.number }} · {{ a.status === 'PAID' ? 'Pagada' : 'Por cobrar' }}} @else {Hacer cuenta de cobro}</a>
       }
       @if (wo.status === 'COMPLETED' && !wo.shotraContractCode && +(wo.chargedAmount ?? 0) > 0) {
-        <button type="button" class="mg-btn mg-btn-sec mg-btn-block" disabled>
-          <i class="bi bi-qr-code" aria-hidden="true"></i>Cobrar en línea · Próximamente</button>
-        <p class="mg-small mg-muted" style="text-align:center;margin-top:.25rem">
-          Pronto podrá cobrarle con Mercado Pago. <a routerLink="/cuenta/pagos-en-linea">¿Cómo funcionará?</a></p>
+        <mg-online-charge [workOrderId]="wo.id" [title]="wo.title" [clientPhone]="wo.client.phone || null" [settled]="wo.collectionAccounts?.[0]?.status === 'PAID'" (changed)="load()" />
       }
       }
     }
