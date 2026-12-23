@@ -92,3 +92,10 @@ export function teamLabel(wo: Pick<WorkOrder, 'role' | 'company' | 'assignedTech
   if (wo.role !== 'ASSIGNEE' && wo.assignedTechnician && wo.assignedTechnician.id === wo.technicianId) return 'Usted';
   return wo.role === 'ASSIGNEE' ? (wo.company?.name ?? 'Empresa') : (wo.assignedTechnician?.displayName ?? null);
 }
+
+/** Empresa: si la orden es del técnico elegido en el filtro (o está sin asignar). Lo que otra empresa le asignó no cuenta. */
+export function belongsTo(wo: Pick<WorkOrder, 'role' | 'assignedTechnician' | 'unassigned'>, who: string, me: string | undefined): boolean {
+  if (wo.role === 'ASSIGNEE') return false;
+  if (who === UNASSIGNED) return !!wo.unassigned;
+  return who === me ? !wo.unassigned && (!wo.assignedTechnician || wo.assignedTechnician.id === me) : wo.assignedTechnician?.id === who;
+}

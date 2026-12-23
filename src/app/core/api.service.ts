@@ -41,6 +41,8 @@ export interface ClientInput {
   address?: string | null;
   city?: string | null;
   notes?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface EquipmentInput {
@@ -68,6 +70,8 @@ export interface WorkOrderInput {
   scheduledAt?: string;
   durationMinutes?: number;
   address?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   /** Empresa: técnico de su equipo (solo al crear; después, assign). */
   assignedTechnicianId?: string;
   agreedAmount?: number | null;
@@ -341,10 +345,13 @@ export class ApiService {
           id: input.id, code: 'Por enviar', clientId: input.clientId!, equipmentId: input.equipmentId ?? null, kind: input.kind ?? 'CORRECTIVE',
           source: 'DIRECT', shotraContractCode: null, title: input.title!, description: input.description ?? null,
           scheduledAt: input.scheduledAt ?? null, durationMinutes: input.durationMinutes ?? null, address: input.address ?? client?.address ?? null,
+          // Igual que el servidor: sin punto propio y en la dirección del cliente, el del cliente.
+          latitude: input.latitude ?? (input.address && input.address !== client?.address ? null : client?.latitude) ?? null,
+          longitude: input.longitude ?? (input.address && input.address !== client?.address ? null : client?.longitude) ?? null,
           status: 'SCHEDULED', startedAt: null, completedAt: null, cancelledAt: null, cancelReason: null, checklist: {}, findings: null,
           recommendations: null, signedByName: null, signatureUrl: null, chargedAmount: null, currency: 'COP', createdAt: now,
         } as WorkOrder;
-        const summary = { ...wo, client: client ? { id: client.id, name: client.name, phone: client.phone } : undefined,
+        const summary = { ...wo, client: client ? { id: client.id, name: client.name, phone: client.phone, address: client.address } : undefined,
           equipment: input.equipmentId ? { id: input.equipmentId, name: eqDetail?.name ?? eqList?.name ?? 'Equipo' } : null };
         const equipment = eqDetail ?? (eqList && eqType ? { ...eqList, type: eqType } : null);
         await this.offline.writeCache(`${this.base}/work-orders/${wo.id}`, {

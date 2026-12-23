@@ -6,15 +6,15 @@ import { ApiService, ClientInput } from '../../core/api.service';
 import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { newId } from '../../core/format';
+import { GeoPoint, pointOf } from '../../core/map';
+import { safeReturn } from '../../core/nav';
+import { LocationFieldComponent } from '../../shared/location-field.component';
 import { ErrorComponent, LoadingComponent } from '../../shared/ui';
-
-/** Destinos internos a los que se puede volver después de crear (evita redirecciones abiertas). */
-const safeReturn = (v?: string) => (v && v.startsWith('/') && !v.startsWith('//') ? v : null);
 
 @Component({
   selector: 'mg-client-form',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, ErrorComponent, LoadingComponent],
+  imports: [ReactiveFormsModule, RouterLink, ErrorComponent, LoadingComponent, LocationFieldComponent],
   template: `
     <div class="mg-page">
       <div class="mg-page-head">
@@ -53,6 +53,7 @@ const safeReturn = (v?: string) => (v && v.startsWith('/') && !v.startsWith('//'
               <input id="email" class="mg-input" type="email" inputmode="email" autocapitalize="off" formControlName="email" maxlength="160" />
             </div>
           </div>
+          <mg-location-field [(value)]="point" hint="Con ella, las órdenes de este cliente salen en el mapa del día. Si cambia la dirección, revísela." />
           <div class="mg-field">
             <label for="notes">Notas <span class="mg-muted">(opcional)</span></label>
             <textarea id="notes" class="mg-textarea" formControlName="notes" maxlength="2000"
@@ -89,6 +90,7 @@ export class ClientFormPage implements OnInit {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   private readonly newId = newId();
+  point: GeoPoint | null = null;
 
   async ngOnInit() {
     if (!this.id) return;
@@ -104,6 +106,7 @@ export class ClientFormPage implements OnInit {
         email: c.email ?? '',
         notes: c.notes ?? '',
       });
+      this.point = pointOf(c);
     } catch (err) {
       this.error.set(errorMessage(err, 'No pudimos cargar el cliente.'));
     } finally {
@@ -128,13 +131,15 @@ export class ClientFormPage implements OnInit {
       city: opt(v.city),
       email: opt(v.email),
       notes: opt(v.notes),
+      latitude: this.point?.lat ?? (this.id ? null : undefined),
+      longitude: this.point?.lng ?? (this.id ? null : undefined),
     };
     this.busy.set(true);
     this.error.set(null);
     try {
       if (this.id) {
         await firstValueFrom(this.api.updateClient(this.id, data));
-        await this.router.navigate(['/clientes', this.id]);
+        await this.router.navigateByUrl(safeReturn(this.volver) ?? `/clientes/${this.id}`);
         this.notice.done('Guardamos los cambios.');
       } else {
         const c = await firstValueFrom(this.api.createClient({ ...data, id: this.newId }));

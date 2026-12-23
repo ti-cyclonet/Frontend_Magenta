@@ -19,7 +19,8 @@
             "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
             "assets": [{ "glob": "**/*", "input": "public" }],
-            "styles": ["node_modules/bootstrap-icons/font/bootstrap-icons.css", "src/styles.css"],
+            "styles": ["node_modules/bootstrap-icons/font/bootstrap-icons.css", "node_modules/leaflet/dist/leaflet.css", "src/styles.css"],
+            "allowedCommonJsDependencies": ["leaflet"],
             "scripts": []
           },
           "configurations": {
