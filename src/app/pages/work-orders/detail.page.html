@@ -231,6 +231,9 @@
                 <i class="bi {{ k[1].icon }}" aria-hidden="true"></i> {{ k[1].label }}</button>
             }
           </div>
+          @if (costForm.value.kind === 'PARTS' && canBuyParts()) {
+            <p class="mg-small mg-muted" style="margin:0">¿Todavía no lo tiene? <a [routerLink]="['/ordenes', id, 'repuestos']">Búsquelo en un almacén</a> y su costo se agrega al recibirlo.</p>
+          }
           <div class="mg-field">
             <label for="cost-desc">Descripción</label>
             <input id="cost-desc" class="mg-input" formControlName="description" maxlength="200" placeholder="Ej.: Capacitor 35 µF" />
