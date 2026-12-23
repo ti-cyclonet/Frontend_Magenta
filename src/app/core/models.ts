@@ -372,7 +372,85 @@ export interface PublicCollectionAccount {
   expiresAt: string;
 }
 
+export type PartOrderStatus = 'SENDING' | 'ORDERED' | 'READY' | 'ON_THE_WAY' | 'RECEIVED' | 'CANCELLED';
+export type PartPlan = 'CONTADO' | 'CONTRA_ENTREGA' | 'MITAD_MITAD';
+
+/** Repuesto pedido a un almacén de InOut desde una orden. */
+export interface PartOrder {
+  id: string;
+  workOrderId: string;
+  status: PartOrderStatus;
+  storeName: string;
+  storeNit: string | null;
+  storePhone: string | null;
+  storeAddress: string | null;
+  orderCode: string | null;
+  fulfillment: 'PICKUP' | 'DELIVERY';
+  paymentPlan: PartPlan;
+  items: { name: string; quantity: number; unitPrice: number; subtotal: number }[];
+  deliveryFee: number;
+  total: number;
+  receivedAt: string | null;
+  createdAt: string;
+  /** Lo pidió quien consulta: solo él lo recibe y ve el seguimiento. */
+  mine: boolean;
+  trackingUrl: string | null;
+}
+
+export interface PartLine {
+  itemType: 'product' | 'material' | 'material_t';
+  itemId: string;
+  quantity: number;
+}
+
+export interface PartResult extends Omit<PartLine, 'quantity'> {
+  name: string;
+  brand: string | null;
+  description: string | null;
+  price: number;
+  available: number;
+  madeToOrder: boolean;
+  imageUrl: string | null;
+  store: { id: string; name: string; city: string; near: boolean };
+}
+
+export interface PartQuote {
+  store: { id: string; name: string; nit: string; phone: string; address: string; city: string; whatsapp: string | null };
+  items: (PartLine & { name: string; imageUrl: string | null; unitPrice: number; subtotal: number; available: number; madeToOrder: boolean; short: boolean })[];
+  subtotal: number;
+  /** null = falta elegir la entrega o la zona. */
+  deliveryFee: number | null;
+  total: number;
+  delivery: { deliveryEnabled: boolean; deliveryFee: number; zones: { name: string; fee: number }[]; otherZones: boolean; pickupEnabled: boolean; pickupAddress: string; pickupNotes: string };
+  plans: { plan: PartPlan; depositRequired: number }[];
+  open: boolean;
+  opensAt: string | null;
+  legal: { terms: string; habeasData: string };
+  links: { terms: string; habeasData: string };
+}
+
+export interface PartOrderInput {
+  id: string;
+  storeId: string;
+  items: PartLine[];
+  fulfillment: 'PICKUP' | 'DELIVERY';
+  deliveryZone?: string;
+  address?: string;
+  toJobSite?: boolean;
+  paymentPlan: PartPlan;
+  expectedTotal: number;
+  name: string;
+  phone: string;
+  notes?: string;
+  acceptTerms: true;
+  acceptHabeasData: true;
+  termsVersion: string;
+  habeasDataVersion: string;
+}
+
 export interface WorkOrderDetail extends WorkOrder {
+  /** Repuestos pedidos a almacenes; una orden creada sin señal no los trae. */
+  partOrders?: PartOrder[];
   /** La cuenta de cobro vigente, si tiene. */
   collectionAccounts?: CollectionAccount[];
   client: Client;

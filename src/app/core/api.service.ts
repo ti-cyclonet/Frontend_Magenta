@@ -11,6 +11,7 @@ import {
   WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan, Indicators, PlanVisit, CollectionAccount,
   MyPay, PayOverview, PayRate, SettlementDetail, TechnicianPay, Team, TeamInvitation,
   CollectionAccountList, CollectionAccountStatus, CollectionIssuer, PublicCollectionAccount,
+  PartLine, PartOrder, PartOrderInput, PartQuote, PartResult,
 } from './models';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -451,6 +452,25 @@ export class ApiService {
         return cost;
       },
     );
+  }
+  // Repuestos: el precio y las existencias cambian; nada de esto se guarda ni se envía después.
+  partsAvailability() {
+    return this.http.get<{ enabled: boolean }>(`${this.base}/parts/availability`);
+  }
+  searchParts(q: string, storeId?: string) {
+    return this.http.get<PartResult[]>(`${this.base}/parts`, { params: { q, ...(storeId ? { storeId } : {}) } });
+  }
+  quoteParts(body: { storeId: string; items: PartLine[]; fulfillment?: string; deliveryZone?: string }) {
+    return this.http.post<PartQuote>(`${this.base}/parts/quote`, body);
+  }
+  partOrders(id: string) {
+    return this.http.get<PartOrder[]>(`${this.base}/work-orders/${id}/part-orders`);
+  }
+  orderParts(id: string, body: PartOrderInput) {
+    return this.http.post<PartOrder>(`${this.base}/work-orders/${id}/part-orders`, body);
+  }
+  receivePart(id: string, partOrderId: string) {
+    return this.http.post<PartOrder>(`${this.base}/work-orders/${id}/part-orders/${partOrderId}/received`, {});
   }
   removeCost(id: string, costId: string) {
     const unpatch = () =>

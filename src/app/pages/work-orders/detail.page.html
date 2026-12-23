@@ -202,7 +202,10 @@
       <div class="mg-section">
         <h2>Costos</h2>
         @if (!addingCost()) {
-          <button type="button" class="mg-btn mg-btn-ghost mg-btn-sm" (click)="openCost()"><i class="bi bi-plus-lg" aria-hidden="true"></i>Agregar</button>
+          <span style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end">
+            @if (canBuyParts()) { <a class="mg-btn mg-btn-ghost mg-btn-sm" [routerLink]="['/ordenes', id, 'repuestos']"><i class="bi bi-search" aria-hidden="true"></i>Buscar repuesto</a> }
+            <button type="button" class="mg-btn mg-btn-ghost mg-btn-sm" (click)="openCost()"><i class="bi bi-plus-lg" aria-hidden="true"></i>Agregar</button>
+          </span>
         }
       </div>
 
@@ -273,6 +276,11 @@
         </ul>
       } @else if (!addingCost()) {
         <p class="mg-muted mg-small">Registre repuestos, desplazamientos y otros gastos{{ assignee() ? ' de este trabajo. La empresa los verá.' : ' para conocer la utilidad del trabajo.' }}</p>
+      }
+
+      @if (wo.partOrders?.length) {
+        <h3 style="margin:1rem 0 .5rem">Repuestos pedidos</h3>
+        <mg-part-orders [workOrderId]="wo.id" [items]="wo.partOrders!" (changed)="load()" />
       }
 
       @if (wo.totals; as totals) {

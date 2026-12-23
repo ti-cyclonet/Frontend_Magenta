@@ -13,13 +13,14 @@ import { ChecklistItemDef, CostKind, CostPreset, TeamMember, WorkOrderDetail, Wo
 import { EvidencePhotosComponent } from '../../shared/evidence-photos.component';
 import { OfflineService } from '../../core/offline/offline.service';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
+import { PartOrdersComponent } from './part-orders.component';
 
 @Component({
   selector: 'mg-work-order-detail',
   standalone: true,
   imports: [
     BiPipe, RouterLink, ReactiveFormsModule, CopPipe, FechaPipe, BadgeComponent, ErrorComponent, LoadingComponent,
-    EvidencePhotosComponent,
+    EvidencePhotosComponent, PartOrdersComponent,
   ],
   templateUrl: './detail.page.html',
 })
@@ -90,6 +91,10 @@ export class WorkOrderDetailPage implements OnInit {
     // Si no se pudo, el selector vuelve a mostrar lo que vale.
     if (this.error()) select.value = wo.assignedTechnician?.id ?? '';
   }
+
+  /** Se enciende por ciudad, cuando hay almacenes suficientes. */
+  private readonly partsEnabled = signal(false);
+  readonly canBuyParts = computed(() => this.partsEnabled() && this.isOpen() && this.offline.online());
 
   readonly isOpen = computed(() => {
     const s = this.wo()?.status;
@@ -168,6 +173,7 @@ export class WorkOrderDetailPage implements OnInit {
 
   ngOnInit() {
     this.load();
+    this.api.partsAvailability().subscribe({ next: (r) => this.partsEnabled.set(r.enabled), error: () => undefined });
     void this.profile.load().then((t) => {
       if (t?.teamName) this.api.team().subscribe({ next: (team) => this.members.set(team.members), error: () => undefined });
     });
