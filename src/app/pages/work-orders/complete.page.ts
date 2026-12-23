@@ -7,10 +7,11 @@ import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { CopPipe, dateInputToIso, isoToDateInput } from '../../core/format';
 import { EQUIPMENT_STATUS, entries } from '../../core/labels';
-import { ChecklistItemDef, EquipmentStatus, WorkOrderDetail, WorkOrderEvidence } from '../../core/models';
+import { ChecklistItemDef, EquipmentStatus, PartOrder, WorkOrderDetail, WorkOrderEvidence } from '../../core/models';
 import { EvidencePhotosComponent } from '../../shared/evidence-photos.component';
 import { SignaturePadComponent } from '../../shared/signature-pad.component';
 import { ErrorComponent, LoadingComponent } from '../../shared/ui';
+import { PartOrdersComponent, isPendingPart } from './part-orders.component';
 
 /**
  * Cierre de la OT: checklist del tipo de equipo (con sus fotos), fotos del
@@ -21,7 +22,7 @@ import { ErrorComponent, LoadingComponent } from '../../shared/ui';
 @Component({
   selector: 'mg-complete-work-order',
   standalone: true,
-  imports: [FormsModule, RouterLink, CopPipe, ErrorComponent, LoadingComponent, EvidencePhotosComponent, SignaturePadComponent],
+  imports: [FormsModule, RouterLink, CopPipe, ErrorComponent, LoadingComponent, EvidencePhotosComponent, SignaturePadComponent, PartOrdersComponent],
   templateUrl: './complete.page.html',
 })
 export class CompleteWorkOrderPage implements OnInit {
@@ -59,6 +60,13 @@ export class CompleteWorkOrderPage implements OnInit {
     const wo = this.wo();
     return wo?.source === 'SHOTRA' && wo.shotraAgreedPrice != null ? wo.shotraAgreedPrice : null;
   });
+
+  /** Repuestos que pidió y no ha marcado como recibidos: su costo todavía no está en la orden. */
+  readonly pendingParts = computed(() => (this.wo()?.partOrders ?? []).filter((p) => p.mine && isPendingPart(p)));
+
+  onParts(list: PartOrder[]) {
+    this.wo.update((wo) => (wo ? { ...wo, partOrders: (wo.partOrders ?? []).map((p) => list.find((x) => x.id === p.id) ?? p) } : wo));
+  }
 
   /** Orden de una empresa con el valor ya fijado: el técnico no lo escribe. */
   readonly agreedPrice = computed(() => {

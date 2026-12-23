@@ -15,7 +15,9 @@ const DETAIL = /\/(?:work-orders|clients|equipment)\/([0-9a-f-]{36})$/i;
  * lee de lo guardado (ya trae esos cambios) mientras la cola se envía.
  */
 export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!req.url.startsWith(environment.apiUrl) || req.url.startsWith(`${environment.apiUrl}/public/`)) return next(req);
+  if (!req.url.startsWith(environment.apiUrl)) return next(req);
+  // Lo público, y los repuestos: un precio guardado engaña.
+  if (req.url.startsWith(`${environment.apiUrl}/public/`) || /\/(parts(\/\w+)?|part-orders)$/.test(req.url)) return next(req);
   const off = inject(OfflineService);
 
   if (req.method !== 'GET') {
