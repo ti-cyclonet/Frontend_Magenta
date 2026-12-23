@@ -13,6 +13,7 @@ import { ChecklistItemDef, CostKind, CostPreset, TeamMember, WorkOrderDetail, Wo
 import { EvidencePhotosComponent } from '../../shared/evidence-photos.component';
 import { OfflineService } from '../../core/offline/offline.service';
 import { BadgeComponent, ErrorComponent, LoadingComponent } from '../../shared/ui';
+import { OnlineChargeComponent } from './online-charge.component';
 import { PartOrdersComponent } from './part-orders.component';
 
 @Component({
@@ -20,7 +21,7 @@ import { PartOrdersComponent } from './part-orders.component';
   standalone: true,
   imports: [
     BiPipe, RouterLink, ReactiveFormsModule, CopPipe, FechaPipe, BadgeComponent, ErrorComponent, LoadingComponent,
-    EvidencePhotosComponent, PartOrdersComponent,
+    EvidencePhotosComponent, PartOrdersComponent, OnlineChargeComponent,
   ],
   templateUrl: './detail.page.html',
 })

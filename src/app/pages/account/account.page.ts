@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { OnlinePaymentsStatus } from '../../core/models';
 import { NoticeService } from '../../core/notice.service';
 import { errorMessage } from '../../core/errors';
 import { ProfileStore, ThemeService } from '../../core/profile.store';
@@ -69,7 +70,7 @@ import { OfflineService } from '../../core/offline/offline.service';
           <a class="mg-item" routerLink="/indicadores">
             <span class="mg-item-icon"><i class="bi bi-graph-up" aria-hidden="true"></i></span>
             <span class="mg-item-body"><span class="mg-item-title">Indicadores</span>
-              <span class="mg-item-sub">Utilidad por mes, puntualidad, clientes y fallas repetidas</span></span>
+              <span class="mg-item-sub">Ganancia por mes, puntualidad, clientes y fallas repetidas</span></span>
             <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
           </a>
         </li>
@@ -110,7 +111,7 @@ import { OfflineService } from '../../core/offline/offline.service';
         <li>
           <a class="mg-item" routerLink="/cuenta/pagos-en-linea">
             <span class="mg-item-icon"><i class="bi bi-qr-code" aria-hidden="true"></i></span>
-            <span class="mg-item-body"><span class="mg-item-title">Pagos en línea <span class="mg-badge mg-badge-alerta">Próximamente</span></span>
+            <span class="mg-item-body"><span class="mg-item-title">Pagos en línea @if (online(); as o) { @if (!o.available) { <span class="mg-badge mg-badge-alerta">Próximamente</span> } @else if (o.connected) { <span class="mg-badge mg-badge-ok">Conectado</span> } }</span>
               <span class="mg-item-sub">Cobre a sus clientes con Mercado Pago</span></span>
             <i class="bi bi-chevron-right mg-chevron" aria-hidden="true"></i>
           </a>
@@ -163,6 +164,7 @@ export class AccountPage implements OnInit {
   private auth = inject(AuthService);
 
   readonly factonetUrl = environment.factonetUrl;
+  readonly online = signal<OnlinePaymentsStatus | null>(null);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly avatarBusy = signal(false);
@@ -172,6 +174,7 @@ export class AccountPage implements OnInit {
   city = '';
 
   constructor() {
+    this.api.onlinePayments().subscribe({ next: (s) => this.online.set(s), error: () => undefined });
     // El perfil puede llegar después de abrir la pantalla.
     effect(() => {
       const t = this.profile.technician();

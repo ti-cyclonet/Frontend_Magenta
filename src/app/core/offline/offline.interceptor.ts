@@ -16,8 +16,8 @@ const DETAIL = /\/(?:work-orders|clients|equipment)\/([0-9a-f-]{36})$/i;
  */
 export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(environment.apiUrl)) return next(req);
-  // Lo público, y los repuestos: un precio guardado engaña.
-  if (req.url.startsWith(`${environment.apiUrl}/public/`) || /\/(parts(\/\w+)?|part-orders)$/.test(req.url)) return next(req);
+  // Lo público, los repuestos y el cobro en línea: un precio o un pago guardado engaña.
+  if (req.url.startsWith(`${environment.apiUrl}/public/`) || /\/(parts(\/\w+)?|part-orders|online-charge|online-payments(\/\w+)?)$/.test(req.url)) return next(req);
   const off = inject(OfflineService);
 
   if (req.method !== 'GET') {
