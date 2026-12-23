@@ -20,6 +20,11 @@
         <p class="mg-small mg-muted" style="margin-top:.75rem">
           Después de terminarla ya no podrá cambiar el valor cobrado. Magenta calcula su comisión sobre ese valor.
         </p>
+        @if (pendingParts().length) {
+          <div class="mg-alert mg-alert-warn" style="margin:.75rem 0 .5rem"><i class="bi bi-box-seam" aria-hidden="true"></i>
+            <span>Tiene {{ pendingParts().length === 1 ? 'un repuesto pedido' : pendingParts().length + ' pedidos de repuestos' }} sin recibir. Si ya lo tiene, márquelo para que sume a los costos. También puede hacerlo después de terminar.</span></div>
+          <mg-part-orders [workOrderId]="wo.id" [items]="pendingParts()" (changed)="onParts($event)" />
+        }
         <mg-error [message]="error()" />
         <div class="mg-actions">
           <button type="button" class="mg-btn mg-btn-sec" [disabled]="busy()" (click)="confirming.set(false)">Revisar</button>

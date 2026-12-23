@@ -1,5 +1,5 @@
 import { formatMoney } from './format';
-import { PayRate, SettlementStatus, ChargeStatus, CostKind, EquipmentStatus, WorkOrder, WorkOrderKind, WorkOrderStatus } from './models';
+import { PartOrderStatus, PayRate, SettlementStatus, ChargeStatus, CostKind, EquipmentStatus, WorkOrder, WorkOrderKind, WorkOrderStatus } from './models';
 
 /**
  * Textos e íconos de los estados. El color nunca va solo (marca, sección 4):
@@ -17,6 +17,16 @@ export const WORK_ORDER_STATUS: Record<WorkOrderStatus, Tone> = {
   ON_HOLD: { label: 'En pausa', icon: 'bi-pause-circle', tone: 'gris' },
   COMPLETED: { label: 'Terminada', icon: 'bi-check-circle', tone: 'ok' },
   CANCELLED: { label: 'Cancelada', icon: 'bi-x-circle', tone: 'error' },
+};
+
+/** Repuesto pedido a un almacén. */
+export const PART_ORDER_STATUS: Record<PartOrderStatus, Tone> = {
+  SENDING: { label: 'Por confirmar', icon: 'bi-hourglass-split', tone: 'gris' },
+  ORDERED: { label: 'Pedido', icon: 'bi-bag-check', tone: 'azul' },
+  READY: { label: 'Listo', icon: 'bi-box-seam', tone: 'alerta' },
+  ON_THE_WAY: { label: 'En camino', icon: 'bi-truck', tone: 'alerta' },
+  RECEIVED: { label: 'Recibido', icon: 'bi-check-circle', tone: 'ok' },
+  CANCELLED: { label: 'Cancelado', icon: 'bi-x-circle', tone: 'error' },
 };
 
 export const WORK_ORDER_KIND: Record<WorkOrderKind, string> = {

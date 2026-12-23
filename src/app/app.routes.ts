@@ -72,6 +72,7 @@ export const routes: Routes = [
       { path: 'ordenes/nueva', title: 'Nueva orden · Magenta', loadComponent: () => import('./pages/work-orders/form.page').then((m) => m.WorkOrderFormPage) },
       { path: 'ordenes/:id', title: 'Orden · Magenta', loadComponent: () => import('./pages/work-orders/detail.page').then((m) => m.WorkOrderDetailPage) },
       { path: 'ordenes/:id/editar', title: 'Editar orden · Magenta', loadComponent: () => import('./pages/work-orders/form.page').then((m) => m.WorkOrderFormPage) },
+      { path: 'ordenes/:id/repuestos', title: 'Buscar repuesto · Magenta', loadComponent: () => import('./pages/work-orders/parts.page').then((m) => m.PartsPage) },
       { path: 'ordenes/:id/terminar', title: 'Terminar orden · Magenta', loadComponent: () => import('./pages/work-orders/complete.page').then((m) => m.CompleteWorkOrderPage) },
 
       { path: 'ordenes/:id/cobro', title: 'Cuenta de cobro · Magenta', loadComponent: () => import('./pages/collections/order-collection.page').then((m) => m.OrderCollectionPage) },

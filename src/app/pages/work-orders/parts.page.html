@@ -1,0 +1,161 @@
+<div class="mg-page">
+  <div class="mg-page-head">
+    @if (checkout() || adding()) {
+      <button type="button" class="mg-back" [attr.aria-label]="checkout() ? 'Volver a buscar' : 'Volver al pedido'" (click)="back()"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+    } @else {
+      <a class="mg-back" [routerLink]="['/ordenes', id]" aria-label="Volver a la orden"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+    }
+    <h1>{{ checkout() ? 'Confirmar pedido' : 'Buscar repuesto' }}</h1>
+  </div>
+
+  @if (!checkout()) {
+    <form (ngSubmit)="search()" role="search">
+      <div class="mg-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input class="mg-input" type="search" name="q" [(ngModel)]="q" maxlength="80" enterkeyhint="search" autocomplete="off"
+               placeholder="Ej.: capacitor 35" aria-label="Repuesto que busca" />
+      </div>
+      <button type="submit" class="mg-btn mg-btn-block" [disabled]="busy()"><i class="bi bi-search" aria-hidden="true"></i>{{ busy() ? 'Buscando…' : 'Buscar' }}</button>
+    </form>
+    @if (adding()) {
+      <p class="mg-small mg-muted">Solo artículos de {{ quote()?.store?.name }}: cada pedido es para un almacén.</p>
+    } @else if (city() === null) {
+      <p class="mg-small mg-muted">Agregue su ciudad en <a routerLink="/cuenta">su cuenta</a> para ver primero los almacenes cercanos.</p>
+    }
+    <mg-error [message]="error()" />
+
+    @if (results(); as list) {
+      @if (list.length) {
+        <ul class="mg-list" style="margin-top:1rem" aria-label="Repuestos encontrados">
+          @for (r of list; track r.itemType + r.itemId) {
+            <li class="mg-item part">
+              @if (r.imageUrl) { <img [src]="r.imageUrl" alt="" loading="lazy" width="64" height="64" /> }
+              @else { <span class="mg-item-icon"><i class="bi bi-nut" aria-hidden="true"></i></span> }
+              <span class="mg-item-body">
+                <span class="mg-item-title">{{ r.name }}</span>
+                @if (r.brand) { <span class="mg-item-sub">{{ r.brand }}</span> }
+                <strong class="mg-num">{{ r.price | cop }}</strong>
+                <span class="mg-item-sub">{{ r.store.name }} · <i class="bi bi-geo-alt" aria-hidden="true"></i> {{ r.store.city }}</span>
+                <span class="mg-item-sub">{{ r.available > 0 ? (r.available > 20 ? 'Hay existencias' : 'Hay ' + r.available) : 'Por encargo' }}</span>
+              </span>
+              <button type="button" class="mg-btn mg-btn-sec mg-btn-sm" [disabled]="busy()" [attr.aria-label]="'Elegir ' + r.name + ' de ' + r.store.name" (click)="choose(r)">Elegir</button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="mg-empty"><i class="bi bi-search" aria-hidden="true"></i><p>No encontramos ese repuesto. Pruebe con menos palabras o con la referencia.</p></div>
+      }
+    } @else if (!busy() && !adding()) {
+      <div class="mg-empty"><i class="bi bi-shop" aria-hidden="true"></i><p>Busque en los almacenes que le venden a técnicos de Magenta. Usted le paga directo al almacén.</p></div>
+    }
+  } @else {
+  @if (quote(); as qt) {
+    <div class="mg-card">
+      <h2>{{ qt.store.name }}</h2>
+      <dl class="mg-dl">
+        <dt>NIT</dt><dd>{{ qt.store.nit }}</dd>
+        <dt>Teléfono</dt><dd><a [href]="'tel:' + qt.store.phone">{{ qt.store.phone }}</a></dd>
+        <dt>Ciudad</dt><dd>{{ qt.store.city }}</dd>
+      </dl>
+      <p class="mg-small mg-muted" style="margin:.5rem 0 0">Este almacén es quien vende: le factura, recibe su pago y responde por la garantía.</p>
+    </div>
+
+    @if (!qt.open) {
+      <div class="mg-alert mg-alert-warn"><i class="bi bi-clock" aria-hidden="true"></i><span>El almacén está cerrado.@if (qt.opensAt) { Abre el {{ qt.opensAt | fecha: 'completa' }}. }</span></div>
+    }
+
+    <div class="mg-section"><h2>Repuestos</h2>
+      <button type="button" class="mg-btn mg-btn-ghost mg-btn-sm" [disabled]="busy()" (click)="addAnother()"><i class="bi bi-plus-lg" aria-hidden="true"></i>Agregar otro</button></div>
+    <ul class="mg-list">
+      @for (i of qt.items; track i.itemType + i.itemId) {
+        <li class="mg-item part">
+          <span class="mg-item-body">
+            <span class="mg-item-title">{{ i.name }}</span>
+            <span class="mg-item-sub">{{ i.unitPrice | cop }} c/u</span>
+            @if (i.short) { <span class="mg-error-text">Solo hay {{ i.available }}</span> }
+            @else if (i.madeToOrder && i.available < i.quantity) { <span class="mg-item-sub">Por encargo: el almacén le confirma cuándo está listo.</span> }
+          </span>
+          <span class="qty">
+            <button type="button" class="mg-icon-btn" [disabled]="busy()" [attr.aria-label]="i.quantity > 1 ? 'Uno menos' : 'Quitar ' + i.name" (click)="setQty(i, i.quantity - 1)"><i class="bi {{ i.quantity > 1 ? 'bi-dash-lg' : 'bi-trash' }}" aria-hidden="true"></i></button>
+            <strong class="mg-num" aria-live="polite">{{ i.quantity }}</strong>
+            <button type="button" class="mg-icon-btn" [disabled]="busy() || i.quantity >= 99" aria-label="Uno más" (click)="setQty(i, i.quantity + 1)"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+          </span>
+        </li>
+      }
+    </ul>
+
+    <form class="mg-form" (ngSubmit)="order()" novalidate>
+      <div class="mg-field">
+        <span class="mg-label" id="how">¿Cómo lo recibe?</span>
+        <div class="mg-seg" role="group" aria-labelledby="how">
+          @if (qt.delivery.pickupEnabled) { <button type="button" [attr.aria-pressed]="fulfillment === 'PICKUP'" [disabled]="busy()" (click)="setFulfillment('PICKUP')"><i class="bi bi-shop" aria-hidden="true"></i> Lo recojo</button> }
+          @if (qt.delivery.deliveryEnabled) { <button type="button" [attr.aria-pressed]="fulfillment === 'DELIVERY'" [disabled]="busy()" (click)="setFulfillment('DELIVERY')"><i class="bi bi-truck" aria-hidden="true"></i> A domicilio</button> }
+        </div>
+        @if (fulfillment === 'PICKUP' && (qt.delivery.pickupAddress || qt.store.address); as at) { <span class="mg-hint">{{ at }}{{ qt.delivery.pickupNotes ? '. ' + qt.delivery.pickupNotes : '' }}</span> }
+      </div>
+
+      @if (fulfillment === 'DELIVERY') {
+        @if (qt.delivery.zones.length) {
+          <div class="mg-field">
+            <label for="zone">Zona de entrega</label>
+            <select id="zone" name="zone" class="mg-select" [(ngModel)]="zone" (ngModelChange)="refresh()">
+              <option value="" disabled>Elija la zona</option>
+              @for (z of qt.delivery.zones; track z.name) { <option [value]="z.name">{{ z.name }} · {{ z.fee ? (z.fee | cop) : 'gratis' }}</option> }
+              @if (qt.delivery.otherZones) { <option value="__other__">Otra zona · {{ qt.delivery.deliveryFee | cop }}</option> }
+            </select>
+          </div>
+        }
+        @if (jobAddress()) {
+          <label class="mg-check" [class.is-on]="toJobSite">
+            <input type="checkbox" name="job" [(ngModel)]="toJobSite" />
+            <span>Llevarlo al lugar del trabajo<br /><small class="mg-muted">{{ jobAddress() }}. El almacén verá esta dirección.</small></span>
+          </label>
+        }
+        @if (!toJobSite) {
+          <div class="mg-field">
+            <label for="address">Su dirección</label>
+            <input id="address" name="address" class="mg-input" maxlength="240" autocomplete="street-address" [(ngModel)]="address" placeholder="Calle, número y barrio" />
+          </div>
+        }
+      }
+
+      @if (qt.plans.length) {
+        <fieldset class="plans">
+          <legend class="mg-label">¿Cómo le paga al almacén?</legend>
+          @for (p of qt.plans; track p.plan) {
+            <label class="mg-check" [class.is-on]="plan === p.plan">
+              <input type="radio" name="plan" [value]="p.plan" [(ngModel)]="plan" />
+              <span>{{ planText[p.plan] }}@if (p.depositRequired) { <br /><small class="mg-muted">{{ p.plan === 'CONTADO' ? 'Paga' : 'Anticipo de' }} {{ p.depositRequired | cop }} desde el enlace del pedido.</small> }</span>
+            </label>
+          }
+        </fieldset>
+      } @else if (fulfillment && qt.deliveryFee !== null) {
+        <div class="mg-alert mg-alert-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>Este almacén no tiene una forma de pago para este pedido. Llámelo o elija otro.</span></div>
+      }
+
+      <div class="mg-row">
+        <div class="mg-field"><label for="name">Su nombre</label><input id="name" name="name" class="mg-input" maxlength="120" autocomplete="name" [(ngModel)]="name" /></div>
+        <div class="mg-field"><label for="phone">Su celular</label><input id="phone" name="phone" class="mg-input" type="tel" inputmode="tel" maxlength="25" autocomplete="tel" [(ngModel)]="phone" /></div>
+      </div>
+      <div class="mg-field"><label for="notes">Nota para el almacén <span class="mg-muted">(opcional)</span></label>
+        <input id="notes" name="notes" class="mg-input" maxlength="300" [(ngModel)]="notes" placeholder="Ej.: lo recojo a las 3" /></div>
+
+      <label class="mg-check" [class.is-on]="terms"><input type="checkbox" name="terms" [(ngModel)]="terms" />
+        <span>Acepto los <a [href]="qt.links.terms" target="_blank" rel="noopener">términos del almacén</a></span></label>
+      <label class="mg-check" [class.is-on]="habeas"><input type="checkbox" name="habeas" [(ngModel)]="habeas" />
+        <span>Autorizo al almacén a <a [href]="qt.links.habeasData" target="_blank" rel="noopener">tratar mis datos</a> para este pedido</span></label>
+
+      <div class="mg-card">
+        <div class="mg-total-row"><span>Repuestos</span><span>{{ qt.subtotal | cop }}</span></div>
+        @if (fulfillment === 'DELIVERY') { <div class="mg-total-row"><span>Domicilio</span><span>{{ qt.deliveryFee === null ? 'Elija la zona' : qt.deliveryFee ? (qt.deliveryFee | cop) : 'Gratis' }}</span></div> }
+        <div class="mg-total-row is-main"><span>Total</span><span>{{ qt.total | cop }}</span></div>
+        <p class="mg-small mg-muted" style="margin:.5rem 0 0">Entra a los costos de la orden cuando lo reciba. Magenta no cobra por esta compra.</p>
+      </div>
+      <mg-error [message]="error()" />
+      <button type="submit" class="mg-btn mg-btn-block" [disabled]="busy() || !qt.open"><i class="bi bi-bag-check" aria-hidden="true"></i>{{ busy() ? 'Un momento…' : 'Pedir por ' + (qt.total | cop) }}</button>
+    </form>
+  } @else {
+    <mg-loading />
+  }
+  }
+</div>
