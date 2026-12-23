@@ -54,6 +54,12 @@ export const routes: Routes = [
     title: 'Cuenta de cobro · Magenta',
     loadComponent: () => import('./public/collection.page').then((m) => m.PublicCollectionPage),
   },
+  // A dónde vuelve el cliente después de pagar en Mercado Pago.
+  {
+    path: 'pago/:resultado',
+    title: 'Pago · Magenta',
+    loadComponent: () => import('./public/payment-result.page').then((m) => m.PaymentResultPage),
+  },
   {
     path: 'legal/:doc',
     loadComponent: () => import('./auth/legal.page').then((m) => m.LegalPage),

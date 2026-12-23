@@ -20,6 +20,10 @@
         <p class="mg-small mg-muted" style="margin-top:.75rem">
           Después de terminarla ya no podrá cambiar el valor cobrado. Magenta calcula su comisión sobre ese valor.
         </p>
+        @if (loss(); as l) {
+          <div class="mg-alert mg-alert-warn" style="margin:.75rem 0 .5rem" role="status"><i class="bi bi-graph-down-arrow" aria-hidden="true"></i>
+            <span>Con este valor usted pierde {{ l.amount | cop }}: lleva {{ l.costs | cop }} en costos@if (l.fee) { y la comisión de Magenta es de {{ l.fee | cop }}}.</span></div>
+        }
         @if (pendingParts().length) {
           <div class="mg-alert mg-alert-warn" style="margin:.75rem 0 .5rem"><i class="bi bi-box-seam" aria-hidden="true"></i>
             <span>Tiene {{ pendingParts().length === 1 ? 'un repuesto pedido' : pendingParts().length + ' pedidos de repuestos' }} sin recibir. Si ya lo tiene, márquelo para que sume a los costos. También puede hacerlo después de terminar.</span></div>
@@ -136,6 +140,10 @@
           </div>
         }
 
+        @if (loss(); as l) {
+          <div class="mg-alert mg-alert-warn" style="margin:.75rem 0 .5rem" role="status"><i class="bi bi-graph-down-arrow" aria-hidden="true"></i>
+            <span>Con este valor usted pierde {{ l.amount | cop }}: lleva {{ l.costs | cop }} en costos@if (l.fee) { y la comisión de Magenta es de {{ l.fee | cop }}}.</span></div>
+        }
         <mg-error [message]="error()" />
         <button type="submit" class="mg-btn mg-btn-block" [disabled]="busy()"><i class="bi bi-check-lg" aria-hidden="true"></i>Terminar orden</button>
         <button type="button" class="mg-btn mg-btn-ghost mg-btn-block" [disabled]="busy()" (click)="saveProgress()">Guardar avance sin terminar</button>

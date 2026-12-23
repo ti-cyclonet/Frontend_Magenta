@@ -11,7 +11,7 @@ import {
   WorkOrderStatus, PublicReport, CostPreset, MaintenancePlan, Indicators, PlanVisit, CollectionAccount,
   MyPay, PayOverview, PayRate, SettlementDetail, TechnicianPay, Team, TeamInvitation,
   CollectionAccountList, CollectionAccountStatus, CollectionIssuer, PublicCollectionAccount,
-  PartLine, PartOrder, PartOrderInput, PartQuote, PartResult,
+  OnlineCharge, OnlinePaymentsStatus, PartLine, PartOrder, PartOrderInput, PartQuote, PartResult,
 } from './models';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -471,6 +471,25 @@ export class ApiService {
   }
   receivePart(id: string, partOrderId: string) {
     return this.http.post<PartOrder>(`${this.base}/work-orders/${id}/part-orders/${partOrderId}/received`, {});
+  }
+  // ── Cobro en línea (Mercado Pago): necesita señal, no pasa por la cola ──
+  onlinePayments() {
+    return this.http.get<OnlinePaymentsStatus>(`${this.base}/online-payments`);
+  }
+  connectOnlinePayments() {
+    return this.http.post<{ url: string }>(`${this.base}/online-payments/connect`, { accept: true });
+  }
+  disconnectOnlinePayments() {
+    return this.http.delete<OnlinePaymentsStatus>(`${this.base}/online-payments/connection`);
+  }
+  onlineCharge(workOrderId: string) {
+    return this.http.get<{ charge: OnlineCharge | null }>(`${this.base}/work-orders/${workOrderId}/online-charge`);
+  }
+  createOnlineCharge(workOrderId: string) {
+    return this.http.post<{ charge: OnlineCharge | null }>(`${this.base}/work-orders/${workOrderId}/online-charge`, {});
+  }
+  cancelOnlineCharge(workOrderId: string) {
+    return this.http.delete<{ charge: OnlineCharge | null }>(`${this.base}/work-orders/${workOrderId}/online-charge`);
   }
   removeCost(id: string, costId: string) {
     const unpatch = () =>

@@ -5,6 +5,7 @@ import { errorMessage } from '../core/errors';
 import { CopPipe, FechaPipe, formatMoney } from '../core/format';
 import { Indicators } from '../core/models';
 import { RefreshService } from '../core/refresh.service';
+import { ProfitSummaryComponent } from '../shared/profit-summary.component';
 import { TechnicianFilterComponent } from '../shared/technician-filter.component';
 import { ErrorComponent, LoadingComponent } from '../shared/ui';
 
@@ -12,14 +13,14 @@ const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', '
 const RANGES = [3, 6, 12];
 
 /**
- * Indicadores del técnico: cómo le va (utilidad por mes), qué tan puntual es,
+ * Indicadores del técnico: cómo le va (ganancia por mes), qué tan puntual es,
  * qué tan rápido responde, qué clientes le dejan más y qué equipos fallan
  * seguido. Una sola serie por gráfico (sin leyenda); la tabla repite los datos.
  */
 @Component({
   selector: 'mg-indicators',
   standalone: true,
-  imports: [RouterLink, CopPipe, FechaPipe, ErrorComponent, LoadingComponent, TechnicianFilterComponent],
+  imports: [RouterLink, CopPipe, FechaPipe, ErrorComponent, LoadingComponent, TechnicianFilterComponent, ProfitSummaryComponent],
   template: `
     <div class="mg-page">
       <div class="mg-page-head"><h1>Indicadores</h1></div>
@@ -34,27 +35,35 @@ const RANGES = [3, 6, 12];
 
       <mg-error [message]="error()" />
       @if (data(); as d) {
-        <div class="mg-stats" style="margin-top:1rem">
-          <div class="mg-stat"><span class="mg-stat-value">{{ d.totals.profit | cop }}</span><span class="mg-stat-label">Utilidad</span></div>
-          <div class="mg-stat"><span class="mg-stat-value">{{ d.totals.completed }}</span><span class="mg-stat-label">Órdenes terminadas</span></div>
+        <div class="mg-section"><h2>Su dinero</h2></div>
+        <mg-profit-summary [count]="d.totals.completed" [revenue]="d.totals.revenue" [costs]="sum().costs" [commission]="sum().commission" [technicianPay]="sum().technicianPay" [profit]="d.totals.profit" [when]="'en ' + months() + ' meses'" />
+
+        <div class="mg-section"><h2>Su servicio</h2></div>
+        <div class="mg-stats mg-stats-wide">
           <div class="mg-stat">
-            <span class="mg-stat-value">{{ d.onTime.rate === null ? '—' : d.onTime.rate + ' %' }}</span>
-            <span class="mg-stat-label">A tiempo @if (d.onTime.scheduled) { ({{ d.onTime.onTime }} de {{ d.onTime.scheduled }}) }</span>
+            <span class="mg-stat-label">Cumplimiento</span>
+            @if (d.onTime.rate === null) { <span class="mg-stat-note">Aparece cuando termine órdenes con fecha programada.</span> }
+            @else { <span class="mg-stat-value">{{ d.onTime.rate }} %</span>
+              <span class="mg-stat-note">Terminó a tiempo {{ d.onTime.onTime }} de {{ d.onTime.scheduled }} órdenes programadas.</span> }
           </div>
           <div class="mg-stat">
-            <span class="mg-stat-value">{{ responseLabel(d) }}</span>
-            <span class="mg-stat-label">Respuesta en reparaciones</span>
+            <span class="mg-stat-label">Rapidez en reparaciones</span>
+            @if (d.responseHours.median === null) { <span class="mg-stat-note">Aparece cuando inicie una reparación.</span> }
+            @else { <span class="mg-stat-value">{{ responseLabel(d) }}</span>
+              <span class="mg-stat-note">Es lo que suele pasar desde que crea la orden hasta que la inicia.</span> }
           </div>
           <div class="mg-stat">
-            <span class="mg-stat-value">@if (d.rating.average !== null) { <i class="bi bi-star-fill mg-star" aria-hidden="true"></i> }{{ d.rating.average ?? '—' }}</span>
-            <span class="mg-stat-label">Calificación @if (d.rating.count) { ({{ d.rating.count }}) }</span>
+            <span class="mg-stat-label">Calificación de sus clientes</span>
+            @if (d.rating.average === null) { <span class="mg-stat-note">Todavía nadie lo ha calificado. Envíe el informe al terminar: allí lo califican.</span> }
+            @else { <span class="mg-stat-value"><i class="bi bi-star-fill mg-star" aria-hidden="true"></i>{{ d.rating.average }} de 5</span>
+              <span class="mg-stat-note">{{ d.rating.count === 1 ? 'De un cliente.' : 'De ' + d.rating.count + ' clientes.' }}</span> }
           </div>
           <a class="mg-stat mg-stat-link" routerLink="/ordenes" [queryParams]="{ estado: 'SCHEDULED', tecnico: who() || null }">
+            <span class="mg-stat-label">Órdenes por hacer</span>
             <span class="mg-stat-value">{{ d.open }}</span>
-            <span class="mg-stat-label">Abiertas @if (d.overdue) { · <strong class="mg-error-text">{{ d.overdue }} atrasadas</strong> }</span>
+            <span class="mg-stat-note">@if (d.overdue) { <strong class="mg-error-text">{{ d.overdue === 1 ? 'Una está atrasada.' : d.overdue + ' están atrasadas.' }}</strong> } @else { Ninguna está atrasada. }</span>
           </a>
         </div>
-        <p class="mg-small mg-muted" style="margin:.5rem 0 0">A tiempo: terminadas el día programado o antes. Respuesta: la mitad de sus reparaciones las inicia en este tiempo o menos desde que las crea.</p>
 
         @if (d.team && d.team.length > 1) {
           <div class="mg-section"><h2>Por técnico</h2></div>
@@ -69,31 +78,34 @@ const RANGES = [3, 6, 12];
                       <span class="mg-item-sub">@if (t.onTimeRate !== null) { A tiempo {{ t.onTimeRate }} % }@if (t.onTimeRate !== null && t.rating !== null) { · }@if (t.rating !== null) { Calificación {{ t.rating }} }</span>
                     }
                   </span>
-                  <span class="mg-num"><strong>{{ t.profit | cop }}</strong><br /><span class="mg-small mg-muted">utilidad</span></span>
+                  <span class="mg-num"><strong>{{ t.profit | cop }}</strong><br /><span class="mg-small mg-muted">{{ t.profit < 0 ? 'pérdida' : 'ganancia' }}</span></span>
                 </a>
               </li>
             }
           </ul>
         }
 
-        <div class="mg-section"><h2>Utilidad por mes</h2></div>
+        <div class="mg-section"><h2>Ganancia por mes</h2></div>
         <div class="mg-card">
           <div class="mg-bars" role="img" [attr.aria-label]="chartLabel(d)">
             @for (m of d.months; track m.period) {
-              <div class="mg-bar-col" tabindex="0" [attr.aria-label]="monthLabel(m.period) + ': ' + money(m.profit)" (mouseenter)="hover.set(m.period)" (mouseleave)="hover.set(null)" (focus)="hover.set(m.period)" (blur)="hover.set(null)">
-                <span class="mg-bar-value" [class.is-shown]="hover() === m.period || ($last && !hover())">{{ m.profit | cop }}</span>
+              <div class="mg-bar-col" tabindex="0" [attr.aria-label]="monthLabel(m.period) + ': ' + (m.completed ? (m.profit < 0 ? 'pérdida de ' : 'ganancia de ') + money(abs(m.profit)) : 'sin órdenes')" (mouseenter)="hover.set(m.period)" (mouseleave)="hover.set(null)" (focus)="hover.set(m.period)" (blur)="hover.set(null)">
+                <span class="mg-bar-value" [class.mg-error-text]="m.profit < 0" [class.is-shown]="hover() === m.period || (!hover() && (d.months.length <= 6 || $last))">{{ m.completed ? short(m.profit) : '—' }}</span>
                 <span class="mg-bar-track">
-                  <span class="mg-bar" [class.is-loss]="m.profit < 0" [style.height.%]="barHeight(m.profit)"></span>
+                  <span class="mg-bar-zero" [style.bottom.%]="zero()"></span>
+                  @if (m.profit >= 0) { <span class="mg-bar" [style.bottom.%]="zero()" [style.height.%]="barHeight(m.profit)"></span> }
+                  @else { <span class="mg-bar is-loss" [style.top.%]="100 - zero()" [style.height.%]="barHeight(m.profit)"></span> }
                 </span>
                 <span class="mg-bar-label">{{ monthLabel(m.period) }}</span>
               </div>
             }
           </div>
+          @if (zero() > 0) { <p class="mg-small mg-muted" style="margin:.5rem 0 0">Hacia arriba, lo que ganó. Hacia abajo y en rojo, lo que perdió.</p> }
           <details class="mg-table-toggle">
             <summary>Ver la tabla</summary>
             <div class="mg-table-wrap">
               <table class="mg-table">
-                <thead><tr><th scope="col">Mes</th><th scope="col">Órdenes</th><th scope="col">Cobrado</th><th scope="col">Costos</th><th scope="col">Comisión</th>@if (hasPay()) { <th scope="col">Técnicos</th> }<th scope="col">Utilidad</th></tr></thead>
+                <thead><tr><th scope="col">Mes</th><th scope="col">Órdenes</th><th scope="col">Cobrado</th><th scope="col">Costos</th><th scope="col">Comisión</th>@if (hasPay()) { <th scope="col">Técnicos</th> }<th scope="col">Ganancia</th></tr></thead>
                 <tbody>
                   @for (m of d.months; track m.period) {
                     <tr><th scope="row">{{ monthLabel(m.period) }}</th><td>{{ m.completed }}</td><td>{{ m.revenue | cop }}</td><td>{{ m.costs | cop }}</td><td>{{ m.commission | cop }}</td>@if (hasPay()) { <td>{{ m.technicianPay | cop }}</td> }<td><strong>{{ m.profit | cop }}</strong></td></tr>
@@ -112,10 +124,10 @@ const RANGES = [3, 6, 12];
                 <a class="mg-item" [routerLink]="['/clientes', c.clientId]">
                   <span class="mg-item-body">
                     <span class="mg-item-title">{{ c.name }}</span>
-                    <span class="mg-item-sub">{{ c.orders }} {{ c.orders === 1 ? 'orden' : 'órdenes' }} · cobrado {{ c.revenue | cop }}</span>
+                    <span class="mg-item-sub">{{ c.orders }} {{ c.orders === 1 ? 'orden' : 'órdenes' }} · le cobró {{ c.revenue | cop }}</span>
                     <span class="mg-share" aria-hidden="true"><span [style.width.%]="share(c.profit, d)"></span></span>
                   </span>
-                  <span class="mg-num"><strong>{{ c.profit | cop }}</strong></span>
+                  <span class="mg-num"><strong [class.mg-error-text]="c.profit < 0">{{ c.profit | cop }}</strong><br /><span class="mg-small mg-muted">{{ c.profit < 0 ? 'pérdida' : 'ganancia' }}</span></span>
                 </a>
               </li>
             }
@@ -176,8 +188,20 @@ export class IndicatorsPage implements OnInit {
   /** Columna de pago a técnicos: solo si hubo alguno. */
   readonly hasPay = computed(() => !!this.data()?.months.some((m) => m.technicianPay));
 
-  /** Escala de las barras: la utilidad más alta (o la pérdida más grande) del periodo. */
-  private readonly maxAbs = computed(() => Math.max(1, ...(this.data()?.months ?? []).map((m) => Math.abs(m.profit))));
+  readonly sum = computed(() => {
+    const months = this.data()?.months ?? [];
+    const of = (f: (m: Indicators['months'][number]) => number) => months.reduce((n, m) => n + f(m), 0);
+    return { costs: of((m) => m.costs), commission: of((m) => m.commission), technicianPay: of((m) => m.technicianPay ?? 0) };
+  });
+
+  /** Escala de las barras: de la pérdida más grande a la ganancia más alta del periodo. */
+  private readonly scale = computed(() => {
+    const p = (this.data()?.months ?? []).map((m) => m.profit);
+    const down = Math.max(0, ...p.map((v) => -v));
+    return { down, range: Math.max(1, Math.max(0, ...p) + down) };
+  });
+  /** Altura de la línea del cero, en %. Sin pérdidas queda abajo. */
+  readonly zero = computed(() => (this.scale().down / this.scale().range) * 100);
 
   constructor() {
     let first = true;
@@ -220,7 +244,7 @@ export class IndicatorsPage implements OnInit {
   }
 
   barHeight(profit: number) {
-    return profit <= 0 ? 0 : Math.max(2, (profit / this.maxAbs()) * 100);
+    return profit === 0 ? 0 : Math.max(2, (Math.abs(profit) / this.scale().range) * 100);
   }
 
   share(profit: number, d: Indicators) {
@@ -234,12 +258,23 @@ export class IndicatorsPage implements OnInit {
     return `${MONTHS[m - 1]}${y !== cur ? ' ' + String(y).slice(2) : ''}`;
   }
 
+  readonly abs = Math.abs;
+
+  /** Valor corto en pesos para caber sobre la barra: 383 mil, 1,2 M. */
+  short(v: number) {
+    const n = Math.abs(v);
+    const sign = v < 0 ? '−' : '';
+    if (n < 1000) return `${sign}${Math.round(n)}`;
+    if (n < 999_500) return `${sign}${Math.round(n / 1000)} mil`;
+    return `${sign}${(n / 1_000_000).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M`;
+  }
+
   money(v: number) {
     return formatMoney(v);
   }
 
   chartLabel(d: Indicators) {
-    return 'Utilidad por mes: ' + d.months.map((m) => `${this.monthLabel(m.period)} ${formatMoney(m.profit)}`).join(', ');
+    return 'Ganancia por mes: ' + d.months.map((m) => `${this.monthLabel(m.period)} ${formatMoney(m.profit)}`).join(', ');
   }
 
   responseLabel(d: Indicators) {
