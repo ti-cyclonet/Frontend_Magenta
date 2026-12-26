@@ -11,7 +11,7 @@
   'use strict';
   var script = document.currentScript;
   if (!script || !window.HTMLDialogElement || !Element.prototype.attachShadow) return;
-  var IMAGEN = new URL('saludo-navidad.webp', script.src).href;
+  var IMAGEN = new URL(script.dataset.imagen || 'saludo-navidad.webp', script.src).href;
   var CLAVE = 'cyclonet.saludo-navidad';
   var forzar = /[?&]navidad=ver(&|#|$)/.test(location.href);
 
