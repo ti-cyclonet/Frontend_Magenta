@@ -108,6 +108,8 @@ const DURATIONS = [
             </div>
           </div>
 
+          @if (editing()?.kotizaCitaId) { <p class="mg-muted">Si cambia la fecha o la duración, también cambia la cita en Kotiza. Si su cliente dejó un correo, se le avisa la nueva hora.</p> }
+
           <div class="mg-field">
             <label for="address">Dirección</label>
             <input id="address" class="mg-input" formControlName="address" maxlength="240" autocomplete="street-address" />

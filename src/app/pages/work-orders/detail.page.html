@@ -325,6 +325,7 @@
 <dialog #cancelDialog class="mg-dialog" aria-labelledby="cancel-title">
   <h2 id="cancel-title">¿Desea cancelar la orden?</h2>
   <p class="mg-muted">Una orden cancelada no se puede volver a abrir.</p>
+  @if (wo()?.kotizaCitaId) { <p class="mg-muted">También se cancela la cita en Kotiza. Si su cliente dejó un correo, se le avisa. El motivo no se le envía.</p> }
   <div class="mg-field">
     <label for="cancel-reason">Motivo</label>
     <textarea id="cancel-reason" class="mg-textarea" maxlength="500" [value]="cancelReason()"
