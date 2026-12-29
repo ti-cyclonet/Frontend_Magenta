@@ -291,6 +291,8 @@ export interface WorkOrder {
   shotraAgreedPrice?: number | null;
   shotraDeliveredAt?: string | null;
   shotraSyncError?: string | null;
+  /** Nació de una cita de Kotiza: moverla, cancelarla o terminarla aquí cambia la cita. */
+  kotizaCitaId?: string | null;
   /** Enlace del informe para el cliente (vence a los 90 días). */
   reportToken?: string | null;
   reportTokenExpiresAt?: string | null;
